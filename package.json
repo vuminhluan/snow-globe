@@ -1,0 +1,21 @@
+{
+  "name": "christmas-2027-snow-globe",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/cormorant-garamond": "5.3.1",
+    "@fontsource/dm-sans": "5.3.1",
+    "three": "0.181.2"
+  },
+  "devDependencies": {
+    "@types/three": "0.181.0",
+    "typescript": "5.9.3",
+    "vite": "7.2.2"
+  }
+}

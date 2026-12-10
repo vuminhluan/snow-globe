@@ -1,0 +1,11 @@
+import * as THREE from 'three';
+const renderer = new THREE.WebGLRenderer();
+renderer.setSize(128,128);
+document.body.append(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45,1,0.1,20);
+camera.position.z=4;
+scene.add(new THREE.Mesh(new THREE.IcosahedronGeometry(), new THREE.MeshNormalMaterial()));
+renderer.render(scene,camera);
+document.querySelector('output')!.textContent='WebGL 2 ready; pointer events '+('PointerEvent' in window);
+document.querySelector('button')!.onclick=async()=>{const ctx=new AudioContext();await ctx.resume();document.querySelector('output')!.textContent+='; audio '+ctx.state;await ctx.close()};
