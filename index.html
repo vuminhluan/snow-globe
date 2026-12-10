@@ -1,1 +1,80 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Christmas 2027</title></head><body><button>Test audio</button><output></output><script type="module" src="/src/main.ts"></script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b1120" />
+    <meta
+      name="description"
+      content="Explore a miniature Christmas village in an interactive snow globe, with falling snow and music-box chimes."
+    />
+    <title>Christmas 2027 · Snow Globe</title>
+    <link rel="icon" type="image/svg+xml" href="/globe.svg" />
+  </head>
+  <body>
+    <div id="sky" aria-hidden="true"></div>
+    <header>
+      <div class="wordmark"><img alt="" src="/globe.svg" />Snow Globe</div>
+      <nav aria-label="Experience controls">
+        <button id="sound" class="pill" aria-pressed="false">
+          <i data-icon="muted"></i><span>Sound off</span>
+        </button>
+        <button
+          id="fullscreen"
+          class="round"
+          aria-label="Enter fullscreen"
+          title="Enter fullscreen"
+          hidden
+        >
+          <i data-icon="expand"></i>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <div class="heading">
+        <div class="ornament" aria-hidden="true"><b></b>✦<b></b></div>
+        <h1>Christmas <em>2027</em></h1>
+        <p>Explore the village inside the snow globe.</p>
+      </div>
+      <div id="stage">
+        <canvas
+          id="globe"
+          tabindex="0"
+          aria-label="Christmas village snow globe. Drag or use arrow keys to rotate. Scroll or use plus and minus to zoom."
+        ></canvas>
+        <div id="status" role="status"></div>
+        <div id="fallback" hidden>
+          This snow globe needs WebGL 2. Open it in a browser with graphics
+          acceleration enabled.
+        </div>
+      </div>
+      <section class="discovery" aria-label="Discover the village">
+        <h2><span></span> Discover the village <span></span></h2>
+        <div class="objects">
+          <button data-object="tree">
+            <i data-icon="tree"></i>Christmas tree
+          </button>
+          <button data-object="cottage">
+            <i data-icon="cottage"></i>Cottage
+          </button>
+          <button data-object="snowman">
+            <i data-icon="snowman"></i>Snowman
+          </button>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="hints" id="hints">
+        <span><i data-icon="drag"></i>Drag to rotate</span
+        ><span
+          ><i data-icon="mouse"></i><span class="desktop">Scroll to zoom</span
+          ><span class="touch">Pinch to zoom</span></span
+        >
+      </div>
+      <button class="reset" id="reset">
+        <i data-icon="reset"></i>Reset view
+      </button>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
