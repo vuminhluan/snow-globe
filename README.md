@@ -1,16 +1,10 @@
-# Christmas 2027
+# Christmas Snow Globe V2
 
-A miniature Christmas village inside a glass snow globe. The village, falling snow, lighting and music are generated in the browser. The Phase 1 application runs entirely on the client.
+Explore Christmas 2027 in a miniature village with 14 cottages, a central Christmas tree and a frozen lake. The application builds its 3D models, textures, music and sound effects in the browser. A desktop browser with hardware-accelerated WebGL 2 is recommended.
 
-[Open the owner-private snow globe on ChatGPT Sites](https://christmas-2027-snow-globe.fairybrioche4.chatgpt.site)
+[Product specification](docs/christmas-snow-globe-v2.md) · [Implementation and verification](docs/v2-delivery.md)
 
-## Exploring
-
-Drag to orbit the globe, scroll to zoom, or use a two-finger pinch on a touch screen. With the globe focused, the arrow keys rotate and the plus and minus keys zoom. Reset view returns to the opening composition. Slow rotation begins after twelve seconds of inactivity. Reduced-motion preferences disable idle rotation and snowfall.
-
-Click the decorated tree to change its lights and snowfall, the cottage to toggle its windows and chimney, or the snowman to see it wave. The buttons beneath the globe activate the same interactions from a keyboard. Sound off/on controls the synthesized music box, winter wind and interaction chimes.
-
-## Build
+## Run locally
 
 Use Node.js 22.12 or newer and npm.
 
@@ -19,10 +13,12 @@ npm ci
 npm run dev
 ```
 
-`npm run build` type-checks the TypeScript and writes a self-contained static site to `dist/`. Use `npm run preview` to serve the production build. The interactive renderer requires WebGL 2. Fullscreen is offered when the browser permits it.
+Run `npm test` for the navigation and camera checks. Run `npm run build` to type-check the app and generate the static files in `dist/`. Serve the production build with `npm run preview`. The hosting manifest remains in `.openai/hosting.json`. No server-side application, API key or external asset host is needed.
 
-## Source and publication
+## Explore
 
-GitHub is the source of truth. The Sites source remote receives the same commit as GitHub. The production archive contains the tracked `.openai/hosting.json` and the `dist/` directory built from that commit. Deploy the archive to the private Site specified in the manifest.
-
-`src/model.ts` constructs the clay village, `src/world.ts` renders and animates it, `src/audio.ts` synthesizes its sound, and `src/main.ts` connects the controls. Text and fonts are served with the site. No network service is needed during exploration.
+- **Globe View** opens with the entire village in its glass shell. Drag to orbit, scroll to zoom and use **Shake** for a snowstorm. The circular arrow restores the opening view.
+- **Village View** moves closer and fades out the glass. Shift-drag or right-drag to pan. With the canvas focused, arrow keys rotate the view and plus or minus adjusts zoom.
+- **Enter Village** starts at Central Plaza. Use its chevron to choose Residential or Winter Park. Look around by dragging. Click a ring to walk to the next stop. You can keep looking around and use **Exit village** during the walk. Click objects once you arrive.
+- Click the tree to cycle through lighting patterns. Click each cottage or street lamp to switch its lights. Try a chimney, snowman or the lake for a temporary effect.
+- **Sound** starts the music box and effects. The sliders icon controls graphics quality. Fullscreen appears when supported. Reloading restores the initial world, camera, muted audio and Medium graphics.

@@ -1,10 +1,12 @@
-import type { Item } from "./model";
+import type { Item } from "./village";
 
 export class VillageAudio {
   private context?: AudioContext;
   private master?: GainNode;
   private timer?: number;
   private suspendTimer?: number;
+  private noise?: AudioBuffer;
+  private lastEffect = -1;
   private step = 0;
   private next = 0;
   enabled = false;
@@ -20,16 +22,7 @@ export class VillageAudio {
       previous = (previous + 0.055 * (Math.random() * 2 - 1)) / 1.055;
       data[i] = previous;
     }
-    const wind = ctx.createBufferSource();
-    wind.buffer = buffer;
-    wind.loop = true;
-    const filter = ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.value = 420;
-    const level = ctx.createGain();
-    level.gain.value = 0.16;
-    wind.connect(filter).connect(level).connect(master);
-    wind.start();
+    this.noise = buffer;
   }
   private note(
     midi: number,
@@ -60,6 +53,7 @@ export class VillageAudio {
       76, 79, 83, 0, 81, 79, 74, 0, 72, 76, 79, 0, 78, 74, 71, 0, 76, 79, 84,
       83, 81, 0, 79, 76, 74, 78, 81, 0, 79, 0, 0, 0,
     ];
+    this.next = Math.max(this.next, this.context.currentTime);
     while (this.next < this.context.currentTime + 0.19) {
       const n = tune[this.step % tune.length];
       if (n) {
@@ -100,17 +94,38 @@ export class VillageAudio {
   }
   ring(item: Item) {
     if (!this.enabled || !this.context) return;
+    const ctx = this.context,
+      at = ctx.currentTime;
+    if (at - this.lastEffect < 0.1) return;
+    this.lastEffect = at;
+    if (item === "chimney") {
+      const puff = ctx.createBufferSource(),
+        amp = ctx.createGain();
+      puff.buffer = this.noise!;
+      puff.playbackRate.value = 0.8 + Math.random() * 0.42;
+      amp.gain.setValueAtTime(0, at);
+      amp.gain.linearRampToValueAtTime(0.82, at + 0.065);
+      amp.gain.exponentialRampToValueAtTime(0.001, at + 0.7);
+      puff.connect(amp).connect(this.master!);
+      puff.start(at);
+      puff.stop(at + 0.71);
+      return;
+    }
     const motif = {
       tree: [84, 88, 91, 96],
-      cottage: [81, 76],
-      snowman: [72, 79, 83],
+      cottage: [76, 79],
+      snowman: [67, 74, 83],
+      lake: [91, 96, 100, 103, 108],
+      lamp: [79, 91],
     }[item];
+    const pitch = (Math.random() - 0.5) * 0.65;
+    const quick = item === "lamp";
     motif.forEach((n, i) =>
       this.note(
-        n,
-        this.context!.currentTime + i * (item === "cottage" ? 0.33 : 0.12),
-        1.45,
-        0.15,
+        n + pitch,
+        at + i * (quick ? 0.04 : 0.115),
+        quick ? 0.28 : 1.38,
+        0.115,
       ),
     );
   }

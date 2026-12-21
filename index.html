@@ -13,12 +13,36 @@
   </head>
   <body>
     <div id="sky" aria-hidden="true"></div>
+    <main>
+      <canvas
+        id="globe"
+        tabindex="0"
+        aria-label="Interactive Christmas village. Drag to rotate, scroll to zoom, click objects to interact."
+      ></canvas>
+      <div id="fallback" hidden>
+        <img src="/village-still.webp" alt="Christmas snow globe" />
+        <p>
+          This snow globe needs WebGL 2. Enable hardware acceleration to
+          explore.
+        </p>
+      </div>
+    </main>
     <header>
       <div class="wordmark"><img alt="" src="/globe.svg" />Snow Globe</div>
+      <button id="exit" hidden><i data-icon="back"></i>Exit village</button>
+      <h1><small>✦</small> Christmas <em>2027</em> <small>✦</small></h1>
       <nav aria-label="Experience controls">
-        <button id="sound" class="pill" aria-pressed="false">
+        <button id="sound" aria-pressed="false">
           <i data-icon="muted"></i><span>Sound off</span>
         </button>
+        <label class="round" title="Graphics quality">
+          <i data-icon="quality"></i>
+          <select id="quality" aria-label="Graphics quality">
+            <option value="low">Low</option>
+            <option value="medium" selected>Medium</option>
+            <option value="high">High</option>
+          </select>
+        </label>
         <button
           id="fullscreen"
           class="round"
@@ -30,50 +54,52 @@
         </button>
       </nav>
     </header>
-    <main>
-      <div class="heading">
-        <div class="ornament" aria-hidden="true"><b></b>✦<b></b></div>
-        <h1>Christmas <em>2027</em></h1>
-        <p>Explore the village inside the snow globe.</p>
-      </div>
-      <div id="stage">
-        <canvas
-          id="globe"
-          tabindex="0"
-          aria-label="Christmas village snow globe. Drag or use arrow keys to rotate. Scroll or use plus and minus to zoom."
-        ></canvas>
-        <div id="status" role="status"></div>
-        <div id="fallback" hidden>
-          This snow globe needs WebGL 2. Open it in a browser with graphics
-          acceleration enabled.
+    <div id="status" role="status"></div>
+    <footer>
+      <section aria-label="Explore the village">
+        <div class="switch">
+          <button id="outside" aria-pressed="true">
+            <i data-icon="globe"></i>Globe View
+          </button>
+          <button id="village" aria-pressed="false">
+            <i data-icon="cottage"></i>Village View
+          </button>
         </div>
-      </div>
-      <section class="discovery" aria-label="Discover the village">
-        <h2><span></span> Discover the village <span></span></h2>
-        <div class="objects">
-          <button data-object="tree">
-            <i data-icon="tree"></i>Christmas tree
+        <button id="shake"><i data-icon="shake"></i>Shake</button>
+        <button
+          id="reset"
+          title="Reset view"
+          aria-label="Reset view"
+          class="round"
+        >
+          <i data-icon="reset"></i>
+        </button>
+        <div class="entry">
+          <button id="enter"><i data-icon="walk"></i>Enter Village</button>
+          <button
+            id="district"
+            aria-controls="places"
+            aria-expanded="false"
+            aria-label="Choose a district"
+            title="Choose a district"
+          >
+            <i data-icon="up"></i>
           </button>
-          <button data-object="cottage">
-            <i data-icon="cottage"></i>Cottage
-          </button>
-          <button data-object="snowman">
-            <i data-icon="snowman"></i>Snowman
-          </button>
+          <div id="places" hidden>
+            <h2>Enter at</h2>
+            <button data-district="plaza">
+              <i data-icon="tree"></i>Central Plaza
+            </button>
+            <button data-district="residential">
+              <i data-icon="cottage"></i>Residential
+            </button>
+            <button data-district="park">
+              <i data-icon="snowman"></i>Winter Park
+            </button>
+          </div>
         </div>
       </section>
-    </main>
-    <footer>
-      <div class="hints" id="hints">
-        <span><i data-icon="drag"></i>Drag to rotate</span
-        ><span
-          ><i data-icon="mouse"></i><span class="desktop">Scroll to zoom</span
-          ><span class="touch">Pinch to zoom</span></span
-        >
-      </div>
-      <button class="reset" id="reset">
-        <i data-icon="reset"></i>Reset view
-      </button>
+      <div id="hints"></div>
     </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
