@@ -2,6 +2,8 @@
 
 Explore Christmas 2027 in a miniature village with 14 cottages, a central Christmas tree and a frozen lake. The application builds its 3D models, textures, music and sound effects in the browser. A desktop browser with hardware-accelerated WebGL 2 is recommended.
 
+[Open the owner-private snow globe on ChatGPT Sites](https://christmas-2027-snow-globe.fairybrioche4.chatgpt.site)
+
 [Product specification](docs/christmas-snow-globe-v2.md) · [Implementation and verification](docs/v2-delivery.md)
 
 ## Run locally
