@@ -1,4 +1,4 @@
-// World coordinates are metres. The path texture and walking graph share these segments.
+// World coordinates are metres. Path segments define the painted lanes on the ground.
 export type Point = readonly [number, number];
 export const stops: Record<string, Point> = {
   plaza: [0, 8.6],
@@ -6,12 +6,12 @@ export const stops: Record<string, Point> = {
   north: [0, -11.8],
   park: [0, 20],
 };
-export const entries = {
-  plaza: { stop: "plaza", yaw: 0, pitch: 0.324 },
-  residential: { stop: "eastLane", yaw: -0.38, pitch: 0.145 },
-  park: { stop: "park", yaw: 0, pitch: 0.035 },
-};
-export type District = keyof typeof entries;
+export const cafe = { x: -9, z: -15.7, yaw: 0.44, index: 5 };
+export const cardAnchors = [
+  { angle: 0, y: 3.27, r: 4.05 },
+  { angle: 2.08, y: 3.5, r: 4.04 },
+  { angle: -2.08, y: 3.37, r: 4.08 },
+];
 export const paths: [string, string][] = [["rear", "north"]];
 export const houses: [number, number, number][] = [];
 export const lamps: Point[] = [];

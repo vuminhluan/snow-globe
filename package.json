@@ -12,6 +12,7 @@
   "dependencies": {
     "@fontsource-variable/cormorant-garamond": "5.3.1",
     "@fontsource/dm-sans": "5.3.1",
+    "@fontsource/patrick-hand": "5.3.1",
     "three": "0.181.2"
   },
   "devDependencies": {

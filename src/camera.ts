@@ -1,258 +1,193 @@
 import * as T from "three";
-import { entries, neighbors, stops, type District } from "./layout.ts";
+import { cafe, cardAnchors } from "./layout.ts";
+
 export type Mode = "globe" | "village" | "inside";
-const { clamp, lerp, smoothstep } = T.MathUtils;
-const eye = 1.62;
-const point = (id: string) => new T.Vector3(stops[id][0], eye, stops[id][1]);
-const angle = (from: number, to: number) =>
-  Math.atan2(Math.sin(to - from), Math.cos(to - from));
-type Pose = {
-  position: T.Vector3;
-  yaw: number;
-  pitch: number;
-  fov: number;
-  glass: number;
-  inside: number;
-};
-type Trip = {
-  start: Pose;
-  elapsed: number;
-  duration: number;
-  orbit: boolean;
-  startTarget: T.Vector3;
-};
+export type Viewpoint = "tree" | "lake" | "cafe" | number;
+const { clamp, smoothstep } = T.MathUtils;
+const orbit = (y: number, pitch: number) => ({
+  center: new T.Vector3(0, y, 0),
+  yaw: 0,
+  pitch,
+  zoom: 1,
+});
 
 export class CameraRig {
-  readonly camera = new T.PerspectiveCamera(31, 1, 0.07, 360);
+  readonly camera = new T.PerspectiveCamera(31, 1, 0.045, 420);
   mode: Mode = "globe";
-  stop = "plaza";
-  glass = 1;
-  inside = 0;
-  private yaw = 0;
-  private pitch = -0.34;
-  private zoom = 1;
-  private target = new T.Vector3(0, 10, 0);
-  private move?: {
-    from: T.Vector3;
-    to: string;
+  stop: Viewpoint = "tree";
+  private globe = orbit(10, -0.34);
+  private village = orbit(2, -0.61);
+  private look = { yaw: 0, pitch: 0 };
+  private eye = new T.Vector3();
+  private trip?: {
+    mode: Mode;
+    stop: Viewpoint;
+    t: number;
     duration: number;
-    elapsed: number;
+    swapped: boolean;
   };
-  private trip?: Trip;
-  private actualYaw = 0;
-  private actualPitch = this.pitch;
-  private actualZoom = 1;
-  private focus = this.target.clone();
-  constructor() {
+  fade = 0;
+  locked = false;
+
+  private touch: boolean;
+  constructor(touch = false) {
+    this.touch = touch;
     this.update(0);
-  }
-  get walking() {
-    return !!this.move;
   }
   get changing() {
     return !!this.trip;
   }
-  get destinations() {
-    return this.mode === "inside" && !this.trip && !this.move
-      ? neighbors(this.stop)
-      : [];
+  get glass() {
+    return Number(this.mode === "globe");
   }
-  private orbit(
-    yaw: number,
-    pitch: number,
-    zoom: number,
-    target: T.Vector3,
-  ): Pose {
-    const globe = this.mode === "globe";
-    const distance = globe
-      ? 139 * Math.max(1, 0.84 / this.camera.aspect) * zoom
-      : Math.max(17.3 / -Math.sin(pitch), 38 * zoom);
-    const position = new T.Vector3()
-      .setFromSphericalCoords(distance, Math.PI / 2 + pitch, yaw)
-      .add(target);
-    return {
-      position,
-      yaw,
-      pitch,
-      fov: globe ? 31 : 49,
-      glass: globe ? 1 : 0,
-      inside: 0,
-    };
+  get inside() {
+    return Number(this.mode === "inside");
   }
-  private pose(): Pose {
-    return {
-      position: this.camera.position.clone(),
-      yaw: this.camera.rotation.y,
-      pitch: this.camera.rotation.x,
-      fov: this.camera.fov,
-      glass: this.glass,
-      inside: this.inside,
-    };
+  get fixed() {
+    return this.mode === "inside" && typeof this.stop === "number";
   }
-  go(mode: Mode, district: District = "plaza") {
-    if (this.trip && mode !== "globe") return;
-    if (this.mode === "inside" && mode !== "globe") return;
-    const start = this.pose();
-    const orbit = mode !== "inside" && this.mode !== "inside" && !this.trip;
+  private get overview() {
+    return this.mode === "globe" ? this.globe : this.village;
+  }
+
+  go(mode: Mode, stop: Viewpoint = "tree") {
+    if (this.changing || this.locked) return;
     this.trip = {
-      start,
-      elapsed: 0,
-      duration: orbit ? 1.15 : 2.55,
-      orbit,
-      startTarget: this.focus.clone(),
+      mode,
+      stop,
+      t: 0,
+      duration: this.touch ? 0.44 : 0.38,
+      swapped: false,
     };
-    this.move = undefined;
-    const entry = entries[district];
-    this.stop = entry.stop;
+  }
+  private arrive(mode: Mode, stop: Viewpoint) {
+    if (mode === "globe") this.globe = orbit(10, -0.34);
+    if (mode === "village" && this.mode !== "inside") {
+      this.village = orbit(2, -0.61);
+      if (this.mode === "globe") this.village.yaw = this.globe.yaw;
+    }
     this.mode = mode;
-    this.target.set(0, mode === "globe" ? 10 : 2, 0);
-    this.yaw = this.actualYaw =
-      mode === "inside" ? entry.yaw : mode === "village" ? start.yaw : 0;
-    this.pitch = this.actualPitch =
-      mode === "inside" ? entry.pitch : mode === "village" ? -0.91 : -0.34;
-    this.zoom = this.actualZoom = 1;
+    this.stop = stop;
+    if (mode !== "inside") return;
+    switch (stop) {
+      case "tree":
+        this.eye.set(0, 1.62, 7.35);
+        this.look = { yaw: 0, pitch: 0.48 };
+        break;
+      case "lake":
+        this.eye.set(0, 1.56, 17.48);
+        this.look = { yaw: 0, pitch: 0.035 };
+        break;
+      case "cafe":
+        this.eye.set(
+          Math.sin(cafe.yaw) * 3.25,
+          1.62,
+          Math.cos(cafe.yaw) * 3.25,
+        );
+        this.eye.add(new T.Vector3(cafe.x, 0, cafe.z));
+        this.look = { yaw: cafe.yaw, pitch: -0.15 };
+        break;
+      default: {
+        const { angle, y, r } = cardAnchors[stop];
+        this.eye.set(
+          Math.sin(angle) * (r + 3.1),
+          y + 0.58,
+          Math.cos(angle) * (r + 3.1) - 1,
+        );
+        this.look = { yaw: angle, pitch: -0.18 };
+      }
+    }
   }
-  walk(id: string) {
-    if (!this.destinations.includes(id)) return;
-    const from = this.camera.position.clone();
-    this.move = {
-      from,
-      to: id,
-      duration: from.distanceTo(point(id)) / 2.55 + 0.32,
-      elapsed: 0,
-    };
-  }
-  rotate(dx: number, dy: number) {
-    if (this.trip) return;
-    const inside = this.mode === "inside";
-    this.yaw -= dx * 0.005;
-    const [min, max] = inside
-      ? [-1.12, 1.35]
-      : this.mode === "globe"
-        ? [-1.24, -0.1]
-        : [-1.48, -0.47];
-    this.pitch = clamp(this.pitch + (inside ? 1 : -1) * dy * 0.004, min, max);
+  rotate(dx: number, dy: number, touch = this.touch) {
+    if (this.changing || this.locked || this.fixed) return;
+    if (this.mode === "inside") {
+      const windowView = this.stop === "cafe";
+      const speed = (touch ? 0.00275 : 0.00205) * (windowView ? 0.62 : 1);
+      this.look.yaw += dx * speed;
+      if (windowView)
+        this.look.yaw = clamp(this.look.yaw, cafe.yaw - 0.36, cafe.yaw + 0.36);
+      this.look.pitch = clamp(
+        this.look.pitch + dy * speed,
+        windowView ? -0.4 : -1.43,
+        windowView ? 0.18 : 1.48,
+      );
+    } else {
+      const o = this.overview;
+      o.yaw -= dx * 0.004;
+      o.pitch = clamp(
+        o.pitch - dy * 0.003,
+        this.glass ? -1.24 : -1.46,
+        this.glass ? -0.1 : -0.46,
+      );
+    }
   }
   scale(amount: number) {
-    if (this.trip || this.mode === "inside") return;
-    this.zoom = clamp(
-      this.zoom * Math.exp(amount),
-      this.mode === "globe" ? 0.49 : 0.5,
-      1.52,
-    );
+    if (this.changing || this.inside || this.locked) return;
+    const o = this.overview;
+    o.zoom = clamp(o.zoom * Math.exp(amount), this.glass ? 0.49 : 0.32, 1.52);
+  }
+  private distance() {
+    const { pitch, zoom } = this.overview;
+    const aspect = this.camera.aspect;
+    return this.glass
+      ? 139 * Math.max(1, 0.84 / aspect) * zoom
+      : Math.max(17.3 / -Math.sin(pitch), Math.max(56, 55 / aspect) * zoom);
   }
   pan(dx: number, dy: number, height: number) {
-    if (this.trip || this.mode !== "village") return;
-    const factor = (38 * this.zoom) / height;
-    this.target.x -=
-      factor * (dx * Math.cos(this.yaw) + dy * Math.sin(this.yaw));
-    this.target.z -=
-      factor * (dy * Math.cos(this.yaw) - dx * Math.sin(this.yaw));
-    const radius = Math.hypot(this.target.x, this.target.z);
-    if (radius > 19) {
-      this.target.x *= 19 / radius;
-      this.target.z *= 19 / radius;
-    }
-  }
-  private blend(trip: Trip, end: Pose, t: number): Pose {
-    const a = trip.start;
-    const yaw = a.yaw + angle(a.yaw, end.yaw) * t;
-    let pitch = lerp(a.pitch, end.pitch, t);
-    let position: T.Vector3;
-    if (trip.orbit) {
-      const center = trip.startTarget.clone().lerp(this.target, t);
-      const r = lerp(
-        a.position.distanceTo(trip.startTarget),
-        end.position.distanceTo(this.target),
-        t,
-      );
-      position = new T.Vector3()
-        .setFromSphericalCoords(r, Math.PI / 2 + pitch, yaw)
-        .add(center);
-    } else {
-      // Keep the low part of the descent directly above the destination path.
-      const inward = this.mode === "inside";
-      const high = inward ? a.position : end.position,
-        low = inward ? end.position : a.position;
-      const u = inward ? t : 1 - t;
-      const approach = smoothstep(u, 0, 0.77);
-      const center = inward ? trip.startTarget : this.target;
-      const radius =
-        Math.hypot(high.x - center.x, high.z - center.z) * (1 - approach);
-      // Follow the current bearing to keep the village in frame even after a half turn.
-      position = center.clone().lerp(low, approach);
-      position.x += Math.sin(yaw) * radius;
-      position.z += Math.cos(yaw) * radius;
-      position.y = lerp(high.y, low.y, u) + Math.sin(Math.PI * u) * 11;
-      // Aim down during the flight, then tilt up as the camera reaches eye height.
-      const highPitch = inward ? a.pitch : end.pitch;
-      const lowPitch = inward ? end.pitch : a.pitch;
-      const aim = Math.atan2(
-        low.y + Math.tan(lowPitch) * 9 * smoothstep(u, 0.55, 1) - position.y,
-        radius + 9,
-      );
-      pitch = lerp(highPitch, aim, smoothstep(u, 0, 0.5));
-    }
-    return {
-      position,
-      yaw,
-      pitch,
-      fov: lerp(a.fov, end.fov, t),
-      glass: lerp(
-        a.glass,
-        end.glass,
-        end.glass ? smoothstep(t, 0.54, 1) : smoothstep(t, 0, 0.34),
-      ),
-      inside: lerp(a.inside, end.inside, t),
-    };
+    if (this.changing || this.mode !== "village" || this.locked) return;
+    const { yaw, center } = this.village;
+    const factor = (this.distance() * 0.91) / height;
+    center.x -= factor * (dx * Math.cos(yaw) + dy * Math.sin(yaw));
+    center.z -= factor * (dy * Math.cos(yaw) - dx * Math.sin(yaw));
+    center.clampLength(0, 19);
   }
   update(dt: number) {
-    const k = 1 - Math.exp(-dt * 16);
-    this.actualYaw = lerp(this.actualYaw, this.yaw, k);
-    this.actualPitch = lerp(this.actualPitch, this.pitch, k);
-    this.actualZoom = lerp(this.actualZoom, this.zoom, k);
-    this.focus.lerp(this.target, k);
-    let pose: Pose;
-    if (this.mode === "inside") {
-      let position = point(this.stop);
-      if (this.move) {
-        const m = this.move;
-        m.elapsed += dt;
-        const t = Math.min(1, m.elapsed / m.duration);
-        position = m.from
-          .clone()
-          .lerp(point(m.to), t - Math.sin(2 * Math.PI * t) * 0.065);
-        if (t === 1) {
-          this.stop = m.to;
-          this.move = undefined;
-        }
+    const trip = this.trip;
+    if (trip) {
+      trip.t += dt / trip.duration;
+      // Render at least one fully covered frame, even when frames are slow.
+      if (!trip.swapped && trip.t >= 0.5) {
+        trip.swapped = true;
+        this.arrive(trip.mode, trip.stop);
+        if (dt < trip.duration) trip.t = 0.5;
       }
-      pose = {
-        position,
-        yaw: this.actualYaw,
-        pitch: this.actualPitch,
-        glass: 0,
-        fov: 82,
-        inside: 1,
-      };
-    } else
-      pose = this.orbit(
-        this.actualYaw,
-        this.actualPitch,
-        this.actualZoom,
-        this.focus,
-      );
-    if (this.trip) {
-      this.trip.elapsed += dt;
-      const t = smoothstep(this.trip.elapsed, 0, this.trip.duration);
-      if (t < 1) pose = this.blend(this.trip, pose, t);
-      else this.trip = undefined;
+      this.fade = smoothstep(Math.min(trip.t, 1 - trip.t), 0, 0.48);
+      if (trip.t >= 1) this.trip = undefined;
     }
-    this.camera.position.copy(pose.position);
-    this.camera.rotation.set(pose.pitch, pose.yaw, 0, "YXZ");
-    this.camera.fov = pose.fov;
-    this.camera.updateProjectionMatrix();
-    this.glass = pose.glass;
-    this.inside = pose.inside;
+    const camera = this.camera;
+    const { pitch, yaw } = this.inside ? this.look : this.overview;
+    if (this.inside) {
+      camera.position.copy(this.eye);
+      const fov = this.fixed ? 42 : this.stop === "cafe" ? 62 : 78;
+      const minWidth = this.fixed ? 37 : this.stop === "cafe" ? 38 : 36;
+      camera.fov = Math.max(
+        fov,
+        Math.min(
+          96,
+          2 *
+            T.MathUtils.radToDeg(
+              Math.atan(
+                Math.tan(T.MathUtils.degToRad(minWidth / 2)) / camera.aspect,
+              ),
+            ),
+        ),
+      );
+    } else {
+      camera.position
+        .setFromSphericalCoords(this.distance(), Math.PI / 2 + pitch, yaw)
+        .add(this.overview.center);
+      // Leave room for the front shore above the toolbar. Ease back to
+      // the plaza center when zoomed in or looking almost straight down.
+      if (!this.glass)
+        camera.position.y -=
+          5.8 *
+          smoothstep(this.distance(), 36, 55) *
+          (1 - smoothstep(this.distance(), 66, 99)) *
+          (1 - smoothstep(-pitch, 0.68, 1.26));
+      camera.fov = this.glass ? 31 : 49;
+    }
+    camera.rotation.set(pitch, yaw, 0, "YXZ");
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
   }
 }

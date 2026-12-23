@@ -1,11 +1,15 @@
+import { flyby, snowyPine } from "./winter.ts";
+import { makeCafe } from "./cafe.ts";
+import { hangingCards } from "./cards.ts";
 import * as T from "three";
-import { chimneySmoke } from "./smoke";
-import { friends, houses, lake, lamps, pines } from "./layout";
-import { terrain } from "./terrain";
+import { chimneySmoke } from "./smoke.ts";
+import { cafe, friends, houses, lake, lamps, pines } from "./layout.ts";
+import { terrain } from "./terrain.ts";
 import {
   ball,
   bake,
   cottageModel,
+  isTallCottage,
   glowMap,
   gold,
   group,
@@ -17,15 +21,29 @@ import {
   snowmanModel,
   TAU,
   treeModel,
-} from "./model";
-export type Item = "tree" | "lamp" | "cottage" | "chimney" | "snowman" | "lake";
-export interface Interaction {
-  kind: Item;
-  activate: () => void;
-}
+} from "./model.ts";
+export type Item =
+  | "sleigh"
+  | "pine"
+  | "music"
+  | "tree"
+  | "lamp"
+  | "cottage"
+  | "chimney"
+  | "snowman"
+  | "lake";
+export type Interaction =
+  | { kind: "card"; index: number }
+  | { kind: "cafe" }
+  | {
+      kind: Item;
+      activate: () => void;
+    };
 
-export function makeVillage(scene: T.Scene) {
+export function makeVillage(scene: T.Scene, play: (item: Item) => void) {
   terrain(scene);
+  const windowView = makeCafe(scene);
+  const flight = flyby(scene, () => play("sleigh"));
   const ticks: ((time: number, dt: number) => void)[] = [];
   const glow = glowMap();
   function interactive(o: T.Object3D, kind: Item, activate: () => void) {
@@ -133,6 +151,7 @@ export function makeVillage(scene: T.Scene) {
     );
   }
   bake(gifts);
+  const cards = hangingCards(scene);
   let pattern = 0;
   interactive(tree, "tree", () => {
     pattern = (pattern + 1) % 3;
@@ -153,6 +172,10 @@ export function makeVillage(scene: T.Scene) {
   pine(prototype, 0, 0, 1);
   bake(prototype);
   for (const [x, z, size] of pines) {
+    if ([11.85, 6.75, -5.35, 18.6].includes(z)) {
+      ticks.push(snowyPine(scene, x, z, size));
+      continue;
+    }
     const g = prototype.clone();
     scene.add(g);
     g.position.set(x, 0, z);
@@ -190,16 +213,17 @@ export function makeVillage(scene: T.Scene) {
   horizon.visible = false;
   const addSmoke = chimneySmoke(scene, houses.length);
   houses.forEach(([x, z, yaw], i) => {
+    if (i === cafe.index) return;
     const home = group(scene, x, 0, z);
     home.rotation.y = yaw;
     home.scale.set(
-      2.82 + 0.12 * (i % 3),
-      2.6 + 0.21 * ((i * 3) % 5),
+      isTallCottage(i) ? 2.42 : 3.23,
+      2.49 + 0.14 * ((i * 3) % 5),
       2.89 + 0.15 * (i % 3),
     );
     const building = group(home);
     const chimney = cottageModel(building, illumination(home, "cottage", i), i);
-    const smoke = addSmoke(home, i);
+    const smoke = addSmoke(home, i, chimney.position.y);
     interactive(chimney, "chimney", smoke.activate);
     ticks.push(smoke.update);
   });
@@ -211,14 +235,31 @@ export function makeVillage(scene: T.Scene) {
   for (const [x, z, a] of friends) {
     const friend = group(scene, x, 0, z);
     friend.rotation.y = a;
+    friend.userData.hitRadius = 22;
+    friend.userData.hitHeight = 0.88;
     friend.scale.setScalar(1.48);
-    const { arm } = snowmanModel(friend);
+    const { arm, outfits } = snowmanModel(friend);
     arm.removeFromParent();
     bake(friend);
     bake(arm);
-    friend.add(arm);
+    friend.add(arm, ...outfits);
+    let outfit = 0,
+      last = -1;
+    function dress() {
+      outfits.forEach((o, i) => (o.visible = i === outfit));
+    }
+    dress();
     let seconds = 0;
-    interactive(friend, "snowman", () => (seconds = 2.25));
+    interactive(friend, "snowman", () => {
+      const choices = [0, 1, 2, 3].filter((n) => n !== last && n !== outfit);
+      last = choices[Math.floor(Math.random() * choices.length)];
+      if (last === 3) seconds = 2.25;
+      else {
+        outfit = last;
+        dress();
+        seconds = 0;
+      }
+    });
     ticks.push((_, dt) => {
       seconds = Math.max(0, seconds - dt);
       const wave = Math.sin((2.25 - seconds) * 11) * Math.min(1, seconds * 3);
@@ -246,6 +287,25 @@ export function makeVillage(scene: T.Scene) {
     [-3.15, -1.7, 1.1],
   ])
     ball(ice, x, 0.01, z, w, 0.01, 0.076, "#ccecff").rotation.y = 0.16;
+  // Thin skate marks catch the light when looking down from the shore.
+  const marks = group(ice);
+  for (let i = 0; i < 5; i++) {
+    for (const d of [-0.075, 0.075]) {
+      const arc = shape(
+        marks,
+        new T.RingGeometry(1.9 + d, 1.91 + d, 64, 1, 0.4, 1.92),
+        "#bfe6f6",
+        -1.8 + i * 0.82,
+        0.007,
+        1.38 + 0.31 * i,
+      );
+      arc.rotation.x = -Math.PI / 2;
+      arc.rotation.z = 0.45 * i - 0.7;
+      arc.scale.y = 0.76;
+      arc.scale.x = 0.87;
+    }
+  }
+  bake(marks);
   let shimmer = 0;
   interactive(ice, "lake", () => (shimmer = 3));
   const sparkles = Array.from({ length: 48 }, (_, i) => {
@@ -280,7 +340,16 @@ export function makeVillage(scene: T.Scene) {
       horizon.visible = opacity > 0;
       beyond.material.opacity = distantTrees.opacity = opacity;
     },
-    update(t: number, dt: number) {
+    update(
+      t: number,
+      dt: number,
+      fixed: boolean,
+      inCafe: boolean,
+      overview = false,
+    ) {
+      windowView(inCafe, dt);
+      flight(dt);
+      cards(t, fixed, overview);
       for (const tick of ticks) tick(t, dt);
     },
   };

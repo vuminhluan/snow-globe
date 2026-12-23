@@ -22,7 +22,7 @@ export function chimneySmoke(scene: T.Scene, count: number) {
   scene.add(puffs);
   const matrix = new T.Matrix4(),
     color = new T.Color();
-  return (home: T.Group, index: number) => {
+  return (home: T.Group, index: number, lift = 0) => {
     home.updateWorldMatrix(true, false);
     let clock = index * 0.71,
       burst = 0;
@@ -40,7 +40,7 @@ export function chimneySmoke(scene: T.Scene, count: number) {
           matrix.makeScale(radius, radius, radius);
           matrix.setPosition(
             0.39 + 0.2 * phase + 0.05 * Math.sin(phase * 6 + t),
-            2.045 + phase * (0.86 + 0.47 * strength),
+            2.045 + lift + phase * (0.86 + 0.47 * strength),
             -0.21,
           );
           const id = index * perChimney + j;

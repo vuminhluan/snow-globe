@@ -125,6 +125,9 @@ export function flakes(scene: T.Scene) {
   scene.add(snow);
   let burst = 0;
   return {
+    visible(value: boolean) {
+      snow.visible = value;
+    },
     shake() {
       burst = 1;
     },

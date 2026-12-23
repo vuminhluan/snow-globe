@@ -1,6 +1,7 @@
 import * as T from "three";
 import {
   friends,
+  cafe,
   benches,
   houses,
   lake,
@@ -8,8 +9,17 @@ import {
   paths,
   pines,
   stops,
-} from "./layout";
-import { ball, bench, bake, group, makeBase, shape, snow, TAU } from "./model";
+} from "./layout.ts";
+import {
+  ball,
+  bench,
+  bake,
+  group,
+  makeBase,
+  shape,
+  snow,
+  TAU,
+} from "./model.ts";
 
 function groundMap() {
   const canvas = document.createElement("canvas");
@@ -111,6 +121,7 @@ export function terrain(scene: T.Scene) {
     bench(b);
   }
   for (const [x, z, a] of houses) {
+    if (x === cafe.x && z === cafe.z) continue;
     const yard = group(fixed, x, 0, z);
     yard.rotation.y = a;
     for (const [dx, dz, r] of [

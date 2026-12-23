@@ -401,7 +401,7 @@ function pineLayer(
   geo.computeVertexNormals();
   shape(p, geo, color);
 }
-function pine(p: T.Group, x: number, z: number, size: number) {
+function pine(p: T.Group, x: number, z: number, size: number, cover?: T.Group) {
   const g = group(p, x, 0, z);
   g.scale.setScalar(size);
   cyl(g, 0, 0.15, 0, 0.09, 0.14, 0.46, bark);
@@ -416,7 +416,7 @@ function pine(p: T.Group, x: number, z: number, size: number) {
       ["#41635a", "#51766c", "#68877a"][i],
       i,
     );
-    pineLayer(g, r * 0.91, 0.67 - i * 0.075, y + 0.095, snow, i);
+    pineLayer(cover ?? g, r * 0.91, 0.67 - i * 0.075, y + 0.095, snow, i);
   }
 }
 function starShape(
@@ -530,6 +530,7 @@ function windowFrame(
   block(p, x, y, z + 0.075, w, 0.04, 0.03, ivory);
   block(p, x, y - h / 2 - 0.045, z + 0.045, w + 0.17, 0.08, 0.15, snow);
 }
+export const isTallCottage = (index: number) => [0, 8, 12].includes(index);
 function cottageModel(
   p: T.Group,
   light: T.MeshStandardMaterial,
@@ -543,14 +544,17 @@ function cottageModel(
     ["#efb7ad", "#a75044", "#447369"],
     ["#b0bf99", "#586270", "#994b3b"],
   ][index % 6];
-  block(p, 0, 0.53, 0, 1.31, 1.07, 1.07, wall, 0.05);
+  const tall = isTallCottage(index);
+  const lift = tall ? 0.71 : 0;
+  block(p, 0, 0.53 + lift / 2, 0, 1.31, 1.07 + lift, 1.07, wall, 0.05);
+  const attic = group(p, 0, lift, 0);
   const s = new T.Shape();
   s.moveTo(-0.65, 1.04);
   s.lineTo(0.65, 1.04);
   s.lineTo(0, 1.76);
   s.closePath();
   shape(
-    p,
+    attic,
     new T.ExtrudeGeometry(s, { depth: 1.05, bevelEnabled: false }),
     wall,
     0,
@@ -560,11 +564,11 @@ function cottageModel(
   for (const sign of [-1, 1]) {
     const a = sign * 0.8,
       x = sign * 0.39;
-    block(p, x, 1.4, 0, 1.18, 0.16, 1.43, roof, 0.045).rotation.z = -a;
-    block(p, x, 1.49, 0, 1.2, 0.19, 1.47, snow, 0.08).rotation.z = -a;
+    block(attic, x, 1.4, 0, 1.18, 0.16, 1.43, roof, 0.045).rotation.z = -a;
+    block(attic, x, 1.49, 0, 1.2, 0.19, 1.47, snow, 0.08).rotation.z = -a;
     for (let j = 0; j < 6; j++)
       ball(
-        p,
+        attic,
         sign * 0.795,
         0.99,
         -0.6 + j * 0.23,
@@ -574,7 +578,45 @@ function cottageModel(
         snow,
       );
   }
-  const chimney = group(p);
+  if (tall) {
+    block(p, 0, 1, 0, 1.36, 0.073, 1.12, walnut);
+    for (const sign of [-1, 1]) {
+      windowFrame(p, sign * 0.31, 1.36, 0.55, 0.29, 0.35, light);
+      const side = group(p, sign * 0.665);
+      side.rotation.y = (sign * Math.PI) / 2;
+      windowFrame(side, 0, 1.36, 0, 0.39, 0.35, light);
+      block(p, sign * 0.606, 1.36, 0.546, 0.082, 0.74, 0.06, "#936344");
+    }
+  } else if ([1, 4, 7, 10, 13].includes(index)) {
+    // A small gabled dormer protrudes through the side roof.
+    const dormer = group(attic, -0.58, 1.45, 0.08);
+    dormer.rotation.y = -Math.PI / 2;
+    block(dormer, 0, 0, -0.16, 0.46, 0.43, 0.43, wall);
+    windowFrame(dormer, 0, 0, 0.058, 0.24, 0.23, light);
+    for (const sign of [-1, 1]) {
+      block(
+        dormer,
+        sign * 0.132,
+        0.23,
+        -0.09,
+        0.42,
+        0.077,
+        0.59,
+        roof,
+      ).rotation.z = -sign * 0.69;
+      block(
+        dormer,
+        sign * 0.132,
+        0.29,
+        -0.09,
+        0.42,
+        0.098,
+        0.62,
+        snow,
+      ).rotation.z = -sign * 0.69;
+    }
+  }
+  const chimney = group(p, 0, lift);
   block(chimney, 0.39, 1.7, -0.21, 0.25, 0.57, 0.27, "#9a5146");
   block(chimney, 0.39, 1.985, -0.21, 0.31, 0.1, 0.33, snow);
   for (let i = 0; i < 3; i++)
@@ -593,7 +635,7 @@ function cottageModel(
   for (const side of [-1, 1]) {
     block(p, side * 0.606, 0.54, 0.546, 0.082, 1.02, 0.06, "#936344");
     const beam = block(
-      p,
+      attic,
       side * 0.265,
       1.32,
       0.553,
@@ -628,7 +670,7 @@ function cottageModel(
   side2.rotation.y = Math.PI / 2;
   windowFrame(side2, 0, 0.61, 0, 0.37, 0.41, light);
   const rim = shape(
-    p,
+    attic,
     new T.TorusGeometry(0.113, 0.026, 8, 30),
     ivory,
     0,
@@ -636,8 +678,8 @@ function cottageModel(
     0.551,
   );
   rim.rotation.z = 0.2;
-  ball(p, 0, 1.26, 0.54, 0.112, 0.112, 0.03, light);
-  block(p, 0, 1.26, 0.577, 0.02, 0.21, 0.018, walnut);
+  ball(attic, 0, 1.26, 0.54, 0.112, 0.112, 0.03, light);
+  block(attic, 0, 1.26, 0.577, 0.02, 0.21, 0.018, walnut);
   block(p, -0.27, 0.055, 0.7, 0.55, 0.11, 0.3, snow);
   if (index % 2 === 0) {
     for (const sign of [-1, 1])
@@ -647,7 +689,7 @@ function cottageModel(
       ball(
         p,
         (i - 3) * 0.15,
-        1.01 + 0.01 * (i - 3) ** 2,
+        lift + 1.01 + 0.01 * (i - 3) ** 2,
         0.612,
         0.045,
         0.045,
@@ -698,27 +740,73 @@ function snowmanModel(p: T.Group) {
       0.025,
       coal,
     );
-  ball(p, 0, 1.057, 0.01, 0.3, 0.094, 0.293, red);
-  const scarf = block(p, 0.145, 0.884, 0.276, 0.12, 0.36, 0.065, red, 0.045);
-  scarf.rotation.z = 0.2;
-  for (let j = 0; j < 2; j++)
-    block(
-      p,
-      0.166,
-      0.76 + j * 0.065,
-      0.311,
-      0.115,
-      0.022,
-      0.013,
-      "#e5b69c",
-    ).rotation.z = 0.2;
-  const hat = group(p, -0.013, 1.52, 0.01);
-  hat.rotation.z = -0.1;
-  cyl(hat, 0, 0.017, 0, 0.325, 0.324, 0.072, "#293a41");
-  cyl(hat, 0, 0.166, 0, 0.211, 0.24, 0.26, "#30434a");
-  cyl(hat, 0, 0.09, 0, 0.235, 0.243, 0.07, red);
-  ball(hat, -0.17, 0.095, 0.167, 0.055, 0.03, 0.028, "#436c49");
-  ball(hat, -0.13, 0.081, 0.198, 0.031, 0.033, 0.027, red);
+  const outfits = [red, "#267681", "#201f25"].map((color, index) => {
+    const clothes = group(p);
+    if (index === 2) {
+      cyl(clothes, 0, 1.5, 0, 0.36, 0.36, 0.068, color);
+      cyl(clothes, 0, 1.72, 0, 0.232, 0.24, 0.41, color);
+      cyl(clothes, 0, 1.58, 0, 0.243, 0.246, 0.087, red);
+      for (const sign of [-1, 1]) {
+        ball(
+          clothes,
+          sign * 0.108,
+          1.054,
+          0.284,
+          0.116,
+          0.096,
+          0.066,
+          "#d62e38",
+        ).rotation.z = sign * 0.29;
+      }
+      ball(clothes, 0, 1.05, 0.335, 0.057, 0.061, 0.048, red);
+    } else {
+      ball(clothes, 0, 1.057, 0.01, 0.3, 0.094, 0.293, color);
+      block(
+        clothes,
+        0.145,
+        0.884,
+        0.276,
+        0.12,
+        0.36,
+        0.065,
+        color,
+        0.045,
+      ).rotation.z = 0.2;
+      const trim = index ? "#ffc882" : ivory;
+      for (let j = 0; j < 2; j++)
+        block(
+          clothes,
+          0.166,
+          0.76 + j * 0.065,
+          0.311,
+          0.115,
+          0.022,
+          0.013,
+          trim,
+        ).rotation.z = 0.2;
+      const hat = group(clothes, 0, 1.47, 0.02);
+      hat.rotation.z = index ? 0.19 : -0.13;
+      ball(hat, 0, 0.065, 0, 0.283, 0.25, 0.278, color);
+      cyl(hat, 0, 0.02, 0, 0.292, 0.29, 0.105, color, 24);
+      for (let j = 0; j < 22; j++) {
+        const a = (j * TAU) / 22;
+        ball(
+          hat,
+          0.287 * Math.sin(a),
+          0.021,
+          0.287 * Math.cos(a),
+          0.022,
+          0.049,
+          0.022,
+          j % 2 ? color : trim,
+        );
+      }
+      ball(hat, 0, 0.332, 0, 0.096, 0.096, 0.096, trim);
+    }
+    bake(clothes);
+    clothes.removeFromParent();
+    return clothes;
+  });
   const arm = group(p, 0.26, 0.86, 0.01);
   line(
     arm,
@@ -758,7 +846,7 @@ function snowmanModel(p: T.Group) {
     0.021,
     bark,
   );
-  return { arm, smile };
+  return { arm, outfits };
 }
 function present(
   p: T.Group,

@@ -1,3 +1,4 @@
+@import "@fontsource/patrick-hand/400.css";
 @font-face {
   font-family: Cormorant;
   src: url("@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2");
@@ -90,8 +91,6 @@ section,
 button,
 .round,
 i,
-.switch,
-.entry,
 #hints,
 #hints span {
   display: flex;
@@ -114,10 +113,7 @@ footer {
 }
 nav,
 button,
-.round,
-.switch,
-.entry,
-#places {
+.round {
   pointer-events: auto;
 }
 nav {
@@ -142,7 +138,7 @@ h1 {
   white-space: nowrap;
   margin: 0;
   font:
-    500 clamp(36px, 5.8vh, 68px)/1 Cormorant,
+    500 clamp(36px, 5.8vh, 68px) / 1 Cormorant,
     Georgia,
     serif;
   letter-spacing: -0.04em;
@@ -160,10 +156,7 @@ small {
   margin: 0 8px;
 }
 button,
-.round,
-.switch,
-.entry,
-#places {
+.round {
   background: #15223bdd;
   border: 1px solid #c8d8f335;
   color: inherit;
@@ -203,8 +196,6 @@ select {
 }
 button:hover,
 .round:hover,
-.switch [aria-pressed="true"],
-#places button:hover,
 #sound[aria-pressed="true"] {
   background: #2e415d;
   color: #ffe2b8;
@@ -233,63 +224,6 @@ section,
   justify-content: center;
   gap: 12px;
 }
-.switch {
-  padding: 3px;
-}
-.switch button {
-  height: 38px;
-  background: transparent;
-  border: 0;
-  padding: 0 14px;
-}
-.entry {
-  position: relative;
-  box-shadow: 0 4px 24px #0002;
-  border: 0;
-}
-.entry > button {
-  background: linear-gradient(#f6dab0, #e4b97d);
-  color: #241d1d;
-  border: 0;
-  font-weight: bold;
-}
-.entry > button:hover {
-  background: #ffe2b4;
-}
-.entry > button i {
-  color: inherit;
-}
-#enter {
-  border-radius: 30px 0 0 30px;
-  padding-right: 14px;
-}
-#district {
-  border-left: 1px solid #49321e44;
-  border-radius: 0 30px 30px 0;
-  padding: 0 12px 0 9px;
-}
-#places {
-  position: absolute;
-  bottom: 56px;
-  right: 0;
-  background: #111e35;
-  padding: 10px;
-  border-radius: 19px;
-  box-shadow: 0 10px 38px #07102450;
-}
-#places button {
-  background: transparent;
-  border: 0;
-  width: 170px;
-  justify-content: flex-start;
-}
-h2 {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.17em;
-  color: var(--gold);
-  margin: 6px 18px;
-}
 #hints {
   color: #c0ccdf;
   font-size: 13px;
@@ -306,7 +240,8 @@ h2 {
 }
 #status {
   position: absolute;
-  bottom: 145px;
+  bottom: min(15vh, 125px);
+  white-space: nowrap;
   left: 50%;
   transform: translateX(-50%);
   background: #142036ee;
@@ -332,7 +267,6 @@ body:not([data-mode="globe"]) .wordmark,
   inset: 0;
   background: linear-gradient(#08152a, #20375e 45%, #85a6cd 71%);
   opacity: 0;
-  transition: opacity 1.7s ease-in-out;
 }
 [data-mode="inside"] #sky::before {
   opacity: 1;
@@ -393,8 +327,7 @@ body:not([data-mode="globe"]) #hints {
 }
 @media (max-width: 680px) {
   .wordmark,
-  small,
-  #hints span:last-child {
+  small {
     display: none;
   }
   h1 {
@@ -406,14 +339,9 @@ body:not([data-mode="globe"]) #hints {
     flex-wrap: wrap;
     gap: 6px;
   }
-  .switch {
-    order: -1;
-    margin: 0 24vw;
-  }
   button,
-  .round,
-  .switch button {
-    font-size: 12px;
+  .round {
+    font-size: 14px;
     padding-inline: 10px;
     white-space: nowrap;
   }
@@ -428,5 +356,177 @@ body:not([data-mode="globe"]) #hints {
   *::before {
     animation: none !important;
     transition: none !important;
+  }
+}
+#curtain {
+  position: absolute;
+  inset: 0;
+  background: #101d35;
+  pointer-events: none;
+  opacity: 0;
+}
+#village {
+  background: linear-gradient(#ffdfaf, #e4b679);
+  color: #261b18;
+  font-weight: bold;
+  padding-inline: 24px;
+  box-shadow:
+    inset 0 1px #fff5dd,
+    0 3px 18px #120e1540;
+}
+#village:hover {
+  background: #ffe2b4;
+}
+#village i {
+  color: inherit;
+}
+#exit {
+  padding-inline: 14px;
+}
+.lens {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  width: 40px;
+  height: 40px;
+}
+.lens i {
+  justify-content: center;
+  color: #fff0ce;
+  width: 31px;
+  height: 31px;
+  border: 1.5px solid #ffe4af;
+  border-radius: 50%;
+  background: #14213ce8;
+  box-shadow:
+    0 2px 8px #0e152e66,
+    0 0 0 4px #fff6d84d;
+}
+.lens:hover i,
+.lens:focus-visible i {
+  background: #754526;
+}
+body:not([data-mode="village"]) .lens,
+.fixed #hints,
+.still-view .lens {
+  display: none;
+}
+dialog {
+  padding: 0;
+  border: none;
+  background: transparent;
+  width: min(88vw, 420px);
+  max-height: 88dvh;
+  border-radius: 7px;
+  box-shadow: 0 24px 80px #090d20aa;
+  color: #493126;
+}
+dialog::backdrop {
+  background: #08172d9c;
+  backdrop-filter: blur(4px);
+}
+article {
+  background-color: #fff3d7;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='paper'%3E%3CfeTurbulence baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.18' filter='url(%23paper)'/%3E%3C/svg%3E");
+  padding: clamp(20px, 5vh, 38px) 9%;
+  border: 6px solid var(--ink);
+  outline: 1px dashed #a7855f;
+  outline-offset: -15px;
+  font:
+    clamp(1.32rem, 3.2vh, 1.6rem) / 1.38 "Patrick Hand",
+    cursive;
+}
+article img {
+  display: block;
+  width: 34%;
+  margin: 0 auto 4%;
+}
+article h2,
+article strong {
+  font-size: 1.1em;
+  color: var(--ink);
+  font-weight: 400;
+  margin: 0;
+}
+article p {
+  margin: 0.6em 0;
+}
+article strong {
+  display: block;
+  text-align: right;
+}
+article button.round {
+  position: absolute;
+  top: 17px;
+  right: 17px;
+  color: var(--ink);
+  border: none;
+  background: none;
+}
+article button.round:hover {
+  background: #c0905826;
+}
+@media (pointer: coarse), (max-width: 680px) {
+  .lens {
+    width: 54px;
+    height: 54px;
+  }
+  .lens i {
+    width: 28px;
+    height: 28px;
+  }
+  #hints {
+    font-size: 12px;
+  }
+  #village {
+    padding-inline: 16px;
+  }
+  nav {
+    gap: 5px;
+  }
+  #exit {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 365px) {
+  h1 {
+    font-size: 25px;
+  }
+  #shake i {
+    display: none;
+  }
+  #village {
+    padding-inline: 10px;
+  }
+}
+@media (max-height: 500px) {
+  #hints,
+  body:not([data-mode="globe"]) #hints {
+    display: none;
+  }
+  article img {
+    width: 16%;
+  }
+}
+
+@media (max-height: 600px) and (min-width: 681px) {
+  footer {
+    bottom: 2vh;
+  }
+  #hints,
+  body:not([data-mode="globe"]) #hints {
+    display: none;
+  }
+}
+@media (max-height: 640px) {
+  dialog article {
+    font-size: 1.25rem;
+    padding-block: 20px;
+  }
+  dialog article img {
+    width: 23%;
   }
 }

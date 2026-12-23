@@ -26,10 +26,16 @@
           explore.
         </p>
       </div>
+      <button class="lens" id="tree" aria-label="Foot of the Christmas tree">
+        <i data-icon="lens"></i>
+      </button>
+      <button class="lens" id="lake" aria-label="Frozen lake shore">
+        <i data-icon="lens"></i>
+      </button>
     </main>
     <header>
       <div class="wordmark"><img alt="" src="/globe.svg" />Snow Globe</div>
-      <button id="exit" hidden><i data-icon="back"></i>Exit village</button>
+      <button id="exit" hidden><i data-icon="back"></i>Back to Village</button>
       <h1><small>✦</small> Christmas <em>2027</em> <small>✦</small></h1>
       <nav aria-label="Experience controls">
         <button id="sound" aria-pressed="false">
@@ -57,15 +63,9 @@
     <div id="status" role="status"></div>
     <footer>
       <section aria-label="Explore the village">
-        <div class="switch">
-          <button id="outside" aria-pressed="true">
-            <i data-icon="globe"></i>Globe View
-          </button>
-          <button id="village" aria-pressed="false">
-            <i data-icon="cottage"></i>Village View
-          </button>
-        </div>
+        <button id="outside"><i data-icon="globe"></i>Globe View</button>
         <button id="shake"><i data-icon="shake"></i>Shake</button>
+        <button id="village"><i data-icon="cottage"></i>Explore Village</button>
         <button
           id="reset"
           title="Reset view"
@@ -74,33 +74,23 @@
         >
           <i data-icon="reset"></i>
         </button>
-        <div class="entry">
-          <button id="enter"><i data-icon="walk"></i>Enter Village</button>
-          <button
-            id="district"
-            aria-controls="places"
-            aria-expanded="false"
-            aria-label="Choose a district"
-            title="Choose a district"
-          >
-            <i data-icon="up"></i>
-          </button>
-          <div id="places" hidden>
-            <h2>Enter at</h2>
-            <button data-district="plaza">
-              <i data-icon="tree"></i>Central Plaza
-            </button>
-            <button data-district="residential">
-              <i data-icon="cottage"></i>Residential
-            </button>
-            <button data-district="park">
-              <i data-icon="snowman"></i>Winter Park
-            </button>
-          </div>
-        </div>
       </section>
       <div id="hints"></div>
     </footer>
+    <div id="curtain" aria-hidden="true"></div>
+    <dialog aria-labelledby="greeting">
+      <article>
+        <button
+          class="round"
+          aria-label="Close card"
+          data-icon="close"
+        ></button>
+        <img alt="" />
+        <h2 id="greeting"></h2>
+        <p></p>
+        <strong></strong>
+      </article>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
