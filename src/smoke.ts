@@ -1,20 +1,28 @@
 import * as T from "three";
 
-// All chimneys share a single draw call. Each chimney has its own clock and burst.
+// Camera-facing, feathered discs blend without sorting individual puffs.
 export function chimneySmoke(scene: T.Scene, count: number) {
-  const perChimney = 5;
+  const perChimney = 7;
   const puffs = new T.InstancedMesh(
-    new T.SphereGeometry(1, 8, 5),
+    new T.PlaneGeometry(2, 2),
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       vertexShader: `varying float alpha;
-   void main(){
-    alpha=instanceColor.r;
-    gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
-   }`,
+      varying vec2 uvLocal;
+      void main(){
+        alpha=instanceColor.r;
+        uvLocal=position.xy;
+        vec4 center = modelViewMatrix * instanceMatrix[3];
+        center.xy += position.xy * instanceMatrix[0].x;
+        gl_Position = projectionMatrix * center;
+      }`,
       fragmentShader: `varying float alpha;
-    void main(){gl_FragColor=vec4(.94,.91,.98,alpha);}`,
+      varying vec2 uvLocal;
+      void main(){
+        float soft=1.-smoothstep(.08,1.,dot(uvLocal,uvLocal));
+        gl_FragColor=vec4(.89,.91,.96,alpha*soft);
+      }`,
     }),
     count * perChimney,
   );
@@ -22,33 +30,39 @@ export function chimneySmoke(scene: T.Scene, count: number) {
   scene.add(puffs);
   const matrix = new T.Matrix4(),
     color = new T.Color();
+  let next = 0;
   return (home: T.Group, index: number, lift = 0) => {
+    const start = next++ * perChimney;
     home.updateWorldMatrix(true, false);
-    let clock = index * 0.71,
-      burst = 0;
+    const source = new T.Vector3(0.39, 2.045 + lift, -0.21).applyMatrix4(
+      home.matrixWorld,
+    );
+    let clock = index * 0.719,
+      extra = 1;
     return {
       activate() {
-        burst = 2.6;
+        extra = 0;
       },
       update(t: number, dt: number) {
-        burst = Math.max(0, burst - dt);
-        const strength = Math.min(burst, 1);
-        clock += dt * (0.32 + 0.43 * strength);
+        clock += dt * (0.18 + 0.005 * (index % 4));
+        extra = Math.min(1, extra + dt * 0.29);
         for (let j = 0; j < perChimney; j++) {
-          const phase = (clock + j / perChimney) % 1;
-          const radius = (0.053 + 0.09 * phase) * (1 + strength);
+          const burst = j === perChimney - 1;
+          const phase = burst ? extra : (clock + j / (perChimney - 1)) % 1;
+          const radius = (0.29 + 0.59 * phase) * (burst ? 1.36 : 1);
           matrix.makeScale(radius, radius, radius);
           matrix.setPosition(
-            0.39 + 0.2 * phase + 0.05 * Math.sin(phase * 6 + t),
-            2.045 + lift + phase * (0.86 + 0.47 * strength),
-            -0.21,
+            source.x +
+              phase * (0.91 + 0.18 * Math.sin(t * 1.1 + index + phase * 7)),
+            source.y + 0.07 + phase * 3.09,
+            source.z + 0.24 * phase,
           );
-          const id = index * perChimney + j;
-          puffs.setMatrixAt(id, matrix.premultiply(home.matrixWorld));
-          puffs.setColorAt(
-            id,
-            color.setScalar((0.2 + 0.4 * strength) * Math.sin(phase * Math.PI)),
-          );
+          const id = start + j;
+          puffs.setMatrixAt(id, matrix);
+          const alpha =
+            T.MathUtils.smoothstep(phase, 0, 0.14) *
+            (1 - T.MathUtils.smoothstep(phase, 0.28, 1));
+          puffs.setColorAt(id, color.setScalar(alpha * (burst ? 0.54 : 0.38)));
         }
         puffs.instanceMatrix.needsUpdate = true;
         puffs.instanceColor!.needsUpdate = true;

@@ -8,6 +8,7 @@ import {
   group,
   line,
   pine,
+  present,
   red,
   snow,
   TAU,
@@ -55,73 +56,116 @@ export function snowyPine(scene: T.Scene, x: number, z: number, size: number) {
   };
 }
 
-export function flyby(scene: T.Scene, ring: () => void) {
-  const team = group(scene);
-  const sleigh = group(team, -2.1);
-  const scarlet = "#de3030",
-    trim = "#ffcc59";
+const scarlet = "#e02f36",
+  trim = "#ffcf64",
+  mittens = "#234c42",
+  eyes = "#402628";
+const sackX = -0.82;
+
+function sleighModel(sleigh: T.Group) {
+  // Rounded hull, rolled edges and brass runners.
+  ball(sleigh, 0, 0.17, 0, 1.35, 0.41, 0.71, red);
+  ball(sleigh, -1.08, 0.54, 0, 0.26, 0.64, 0.65, scarlet).rotation.z = 0.39;
+  ball(sleigh, 1.08, 0.32, 0, 0.27, 0.43, 0.63, scarlet).rotation.z = -0.4;
   for (const s of [-1, 1]) {
-    const z = s * 0.46;
+    const z = s * 0.49;
     line(
       sleigh,
       [
-        [-1.32, -0.48, z],
-        [0.95, -0.48, z],
-        [1.42, -0.28, z],
-        [1.28, -0.06, z],
+        [-1.43, -0.42, z],
+        [-0.82, -0.52, z],
+        [0.94, -0.52, z],
+        [1.51, -0.29, z],
+        [1.43, -0.06, z],
+        [1.29, -0.1, z],
       ],
-      0.073,
+      0.071,
       trim,
     );
-    for (const x of [-0.7, 0.72])
-      cyl(sleigh, x, -0.27, z, 0.06, 0.06, 0.46, gold);
+    for (const x of [-0.72, 0.72])
+      cyl(sleigh, x, -0.27, z, 0.061, 0.061, 0.46, gold);
+    ball(sleigh, 0, 0.19, z, 1.22, 0.34, 0.22, scarlet);
     line(
       sleigh,
       [
-        [-1.21, 0.81, z],
-        [-0.92, 0.15, z],
-        [0.94, 0.15, z],
-        [1.1, 0.48, z],
+        [-1.29, 1.04, z],
+        [-0.93, 0.74, z * 1.11],
+        [-0.49, 0.5, z * 1.32],
+        [0.52, 0.47, z * 1.32],
+        [1.23, 0.65, z],
       ],
-      0.102,
+      0.075,
       trim,
     );
+    ball(sleigh, 0, 0.18, s * 0.71, 0.14, 0.14, 0.045, trim);
   }
-  block(sleigh, 0, 0.13, 0, 2.07, 0.56, 1.03, scarlet, 0.16);
-  block(sleigh, -1.02, 0.47, 0, 0.36, 0.79, 1.08, red, 0.11).rotation.z = 0.29;
-  ball(sleigh, -0.58, 0.8, 0, 0.54, 0.61, 0.53, "#966138");
-  ball(sleigh, 0.34, 0.82, 0, 0.51, 0.63, 0.5, scarlet);
-  ball(sleigh, 0.41, 1.45, 0, 0.39, 0.39, 0.38, "#ffc293");
-  ball(sleigh, 0.63, 1.25, 0, 0.3, 0.34, 0.38, snow);
+
+  const sack = group(sleigh, sackX, 0.96);
+  sack.rotation.z = 0.13;
+  ball(sack, 0, 0, 0, 0.59, 0.67, 0.63, "#b47339");
+  ball(sack, 0, 0.53, 0, 0.34, 0.095, 0.37, trim);
+  for (const s of [-1, 1])
+    ball(sack, s * 0.13, 0.68, 0, 0.24, 0.135, 0.4, "#cb8544").rotation.z =
+      s * 0.45;
+  present(group(sack, 0, 0.64, 0.12), 0, 0, 0.42, "#188077", trim, 0.33);
+  present(group(sack, -0.14, 0.72, -0.18), 0, 0, 0.32, red, snow, -0.47);
+
+  // Santa sits back into the seat, his knees tucked behind the curved prow.
+  ball(sleigh, 0.24, 0.86, 0, 0.54, 0.65, 0.52, scarlet).rotation.z = 0.23;
+  ball(sleigh, 0.25, 0.68, 0, 0.54, 0.125, 0.53, eyes);
+  block(sleigh, 0.79, 0.69, 0, 0.05, 0.16, 0.21, trim);
+  ball(sleigh, 0.23, 1.61, 0, 0.44, 0.44, 0.43, "#ffc193");
+  ball(sleigh, 0.45, 1.36, 0, 0.375, 0.43, 0.435, snow);
+  ball(sleigh, 0.71, 1.62, 0, 0.11, 0.093, 0.124, "#ef906b");
   for (const s of [-1, 1]) {
-    ball(sleigh, 0.67, 1.51, s * 0.25, 0.05, 0.06, 0.05, "#342920");
+    ball(sleigh, 0.71, 0.51, s * 0.24, 0.32, 0.24, 0.19, scarlet);
+    ball(sleigh, 0.6, 1.72, s * 0.22, 0.046, 0.057, 0.05, eyes);
+    ball(sleigh, 0.67, 1.49, s * 0.17, 0.14, 0.09, 0.21, snow).rotation.x =
+      s * 0.32;
     line(
       sleigh,
       [
-        [0.34, 1, s * 0.39],
-        [0.73, 0.87, s * 0.46],
-        [0.96, 1.08, s * 0.4],
+        [0.19, 1.19, s * 0.36],
+        [0.55, 0.97, s * 0.52],
+        [0.88, 1.12, s * 0.48],
       ],
-      0.14,
+      0.16,
       scarlet,
     );
-    ball(sleigh, 0.96, 1.08, s * 0.4, 0.15, 0.16, 0.15, "#2c5443");
+    ball(sleigh, 0.84, 1.1, s * 0.49, 0.1, 0.18, 0.18, snow).rotation.z = 0.51;
+    ball(sleigh, 1, 1.18, s * 0.47, 0.17, 0.16, 0.16, mittens);
+    line(
+      sleigh,
+      [
+        [1, 1.18, s * 0.47],
+        [2.04, 0.71, s * 0.49],
+        [3.33, 0.92, s * 0.29],
+        [4.37, 0.81, s * 0.43],
+        [5.59, 1.18, s * 0.29],
+      ],
+      0.029,
+      trim,
+    );
   }
-  cyl(sleigh, 0.4, 1.72, 0, 0.43, 0.43, 0.14, snow);
-  cyl(sleigh, 0.23, 1.96, 0, 0.025, 0.42, 0.56, scarlet).rotation.z = 0.59;
-  ball(sleigh, 0.04, 2.2, 0, 0.12, 0.12, 0.12, snow);
-  const coat = "#aa5c2c",
-    dark = "#512e25";
-  for (const x of [0.69, 2.95]) {
-    const deer = group(team, x, 0.38 + x * 0.13);
+  ball(sleigh, 0.21, 1.9, 0, 0.49, 0.127, 0.49, snow);
+  ball(sleigh, 0.14, 2.06, 0, 0.411, 0.32, 0.418, scarlet);
+  ball(sleigh, -0.15, 2.18, 0, 0.38, 0.17, 0.21, scarlet).rotation.z = 0.32;
+  ball(sleigh, -0.49, 2.03, 0, 0.154, 0.154, 0.154, snow);
+
+  const coat = "#b96737";
+  for (const x of [2.79, 5.05]) {
+    const deer = group(sleigh, x, x === 2.79 ? 0.56 : 0.82);
     ball(deer, 0, 0, 0, 0.75, 0.37, 0.36, coat);
     ball(deer, -0.68, 0.23, 0, 0.2, 0.11, 0.13, snow);
     ball(deer, 0.52, 0.32, 0, 0.26, 0.59, 0.25, coat).rotation.z = -0.38;
     ball(deer, 0.82, 0.77, 0, 0.43, 0.27, 0.29, coat);
-    ball(deer, 1.22, 0.78, 0, 0.115, 0.115, 0.115, scarlet);
+    ball(deer, 1.08, 0.73, 0, 0.22, 0.16, 0.22, "#ffc487");
+    ball(deer, 1.27, 0.8, 0, 0.118, 0.118, 0.118, x === 5.05 ? scarlet : eyes);
     for (const s of [-1, 1]) {
       const z = s * 0.2;
-      ball(deer, 0.9, 0.86, z, 0.063, 0.062, 0.063, dark);
+      ball(deer, 0.91, 0.86, s * 0.263, 0.053, 0.062, 0.055, eyes);
+      ball(deer, 0.63, 0.88, s * 0.31, 0.124, 0.079, 0.17, coat).rotation.x =
+        -s * 0.42;
       line(
         deer,
         [
@@ -130,7 +174,7 @@ export function flyby(scene: T.Scene, ring: () => void) {
           [0.21, 1.48, z * 2],
         ],
         0.055,
-        dark,
+        eyes,
       );
       line(
         deer,
@@ -139,74 +183,184 @@ export function flyby(scene: T.Scene, ring: () => void) {
           [0.48, 1.6, z * 2],
         ],
         0.046,
-        dark,
+        eyes,
       );
       for (const d of [-1, 1]) {
+        const foot = d * (0.84 + s * 0.13),
+          height = -0.53 + s * 0.14;
         line(
           deer,
           [
             [d * 0.37, 0, z],
             [d * 0.63, -0.34, z],
-            [d * (0.84 + s * 0.13), -0.53 + s * 0.14, z],
+            [foot, height, z],
           ],
           0.082,
           coat,
         );
+        ball(deer, foot, height, z, 0.11, 0.09, 0.09, eyes);
       }
     }
-    cyl(deer, 0.54, 0.36, 0, 0.28, 0.28, 0.14, scarlet).rotation.z = -0.38;
+    cyl(deer, 0.54, 0.36, 0, 0.3, 0.3, 0.14, scarlet).rotation.z = -0.38;
+    ball(deer, 0.8, 0.22, 0, 0.105, 0.105, 0.105, trim);
   }
-  line(
-    team,
-    [
-      [-1.16, 1.05, 0],
-      [-0.14, 0.4, 0],
-      [1.19, 0.83, 0],
-      [2.45, 0.54, 0],
-      [3.5, 1.09, 0],
-    ],
-    0.029,
-    trim,
+  bake(sleigh);
+  sleigh.traverse((o) => (o.castShadow = o.receiveShadow = false));
+}
+
+const circuit = 26;
+function positionAt(p: T.Vector3, t: number) {
+  const a = TAU * ((t - 3.4) / circuit);
+  p.set(15.8 * Math.sin(a), 14.1 + Math.sin(a * 2), 15.8 * Math.cos(a));
+  return a;
+}
+
+function stardust(scene: T.Scene) {
+  // A single draw call for all the sparks. Sample the same circular path at
+  // each particle's birth time so the trail follows the bend even at low FPS.
+  const count = 22;
+  const geo = new T.BufferGeometry();
+  const positions = new T.BufferAttribute(new Float32Array(count * 3), 3);
+  const energy = new T.BufferAttribute(new Float32Array(count), 1);
+  geo.setAttribute("position", positions);
+  geo.setAttribute("energy", energy);
+  const trail = new T.Points(
+    geo,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      vertexShader: `
+      attribute float energy;
+      varying float brightness;
+      void main() {
+        vec4 pos = modelViewMatrix * vec4(position, 1.);
+        gl_Position = projectionMatrix * pos;
+        gl_PointSize = clamp(450. / -pos.z, 4., 19.) * (.42 + energy);
+        brightness = energy;
+      }`,
+      fragmentShader: `
+      varying float brightness;
+      void main() {
+        vec2 q = abs(gl_PointCoord - .5) * 2.;
+        float glow = max(0., 1. - length(q));
+        float star = max(0., 1. - 5. * q.x * q.y - length(q));
+        gl_FragColor = vec4(1., .68, .21, (glow * glow + star) * brightness);
+      }`,
+    }),
   );
-  bake(team);
-  team.traverse((o) => (o.castShadow = false));
-  const light = new T.MeshBasicMaterial({
-    color: "#ffde84",
-    toneMapped: false,
-  });
-  const trail = Array.from({ length: 15 }, () =>
-    ball(scene, 0, 0, 0, 1, 1, 1, light),
-  );
-  let age = -18;
-  function path(p: T.Vector3, u: number) {
-    p.set(
-      -20 + 40 * u,
-      11.6 + 2.4 * Math.sin(Math.PI * u),
-      3.4 + 2.4 * Math.sin(TAU * u),
-    );
-  }
-  return (dt: number) => {
-    const old = age;
-    age += dt;
-    if (age >= 0 && old < 0) ring();
-    if (age > 13) age = -56 - Math.random() * 28;
-    team.visible = age >= 0 && age < 11;
-    if (team.visible) {
-      const u = age / 11;
-      path(team.position, u);
-      team.rotation.y = -0.35 * Math.cos(u * TAU);
-      team.rotation.z = 0.16 * Math.cos(u * Math.PI);
-      team.scale.setScalar(T.MathUtils.smoothstep(Math.min(u, 1 - u), 0, 0.09));
+  trail.frustumCulled = false;
+  trail.visible = false;
+  scene.add(trail);
+  const p = new T.Vector3();
+  return (age: number) => {
+    trail.visible = age > 0 && age < circuit + 1.8;
+    if (!trail.visible) return;
+    for (let i = 0; i < count; i++) {
+      const life = (age + (i * 1.8) / count) % 1.8;
+      const birth = age - life;
+      const a = positionAt(p, birth - 0.36);
+      const spread = (0.24 + 0.36 * life) * Math.sin(17 * i);
+      positions.setXYZ(
+        i,
+        p.x + spread * Math.sin(a),
+        p.y + 0.62 + Math.cos(i * 8) * 0.48 - 0.32 * life,
+        p.z + spread * Math.cos(a),
+      );
+      const fade = T.MathUtils.smoothstep(
+        Math.min(birth, circuit - birth),
+        0,
+        0.8,
+      );
+      energy.setX(
+        i,
+        fade *
+          (1 - life / 1.8) ** 1.4 *
+          (0.76 + 0.24 * Math.sin(i * 10 + age * 6)),
+      );
     }
-    trail.forEach((dot, i) => {
-      const life = (age + i * 0.089) % 1.35;
-      const u = (age - life) / 11;
-      dot.visible = u > 0.06 && u < 0.96;
-      if (!dot.visible) return;
-      path(dot.position, u);
-      dot.position.x -= 2.85;
-      dot.position.y += 0.36 * Math.sin(i * 12.2) - life * 0.34;
-      dot.scale.setScalar(0.15 * (1 - life / 1.35));
-    });
+    positions.needsUpdate = energy.needsUpdate = true;
+  };
+}
+
+function parcels(scene: T.Scene, team: T.Group) {
+  const gifts = ["#e33236", "#298b77", "#e9ab41"].map((color, i) => {
+    const box = group(scene);
+    present(group(box, 0, -0.32), 0, 0, 0.7, color, i === 2 ? red : snow, 0);
+    bake(box);
+    const mesh = box.children[0] as T.Mesh<
+      T.BufferGeometry,
+      T.MeshStandardMaterial
+    >;
+    mesh.castShadow = mesh.receiveShadow = false;
+    const paint = mesh.material.clone();
+    mesh.material = paint;
+    paint.transparent = true;
+    box.visible = false;
+    return {
+      box,
+      paint,
+      origin: new T.Vector3(),
+      drift: new T.Vector3(),
+      time: 2,
+    };
+  });
+  return {
+    release() {
+      if (!team.visible || gifts.some((gift) => gift.time < 1.5)) return;
+      gifts.forEach((gift, i) => {
+        const { origin, drift } = gift;
+        team.localToWorld(origin.set(sackX, 1.85, 0));
+        drift
+          .set(-1.9 + 0.54 * i, 0, (i - 1) * 1.13)
+          .applyQuaternion(team.quaternion);
+        gift.time = -i * 0.11;
+      });
+    },
+    update(dt: number) {
+      for (const [i, gift] of gifts.entries()) {
+        const { box, paint, origin, drift } = gift;
+        gift.time += dt;
+        const t = gift.time;
+        box.visible = t >= 0 && t < 1.5;
+        if (!box.visible) continue;
+        box.position.copy(origin).addScaledVector(drift, t);
+        box.position.y += (1.55 + i * 0.26) * t - 3 * t * t;
+        box.rotation.set(1.7 * t, i + t, (i - 1.3) * 2 * t);
+        box.scale.setScalar(T.MathUtils.smoothstep(t, 0, 0.18));
+        paint.opacity = 1 - T.MathUtils.smoothstep(t, 0.87, 1.5);
+      }
+    },
+  };
+}
+
+export function flyby(scene: T.Scene, ring: () => void) {
+  const team = group(scene);
+  sleighModel(team);
+  const dust = stardust(scene);
+  const drops = parcels(scene, team);
+  team.visible = false;
+  team.userData.action = { kind: "sleigh", activate: drops.release };
+  team.userData.hitHeight = 0.82;
+  team.userData.hitRadius = 26;
+
+  let elapsed = -18;
+  return (dt: number) => {
+    const old = elapsed;
+    elapsed += dt;
+    if (old < 0 && elapsed >= 0) ring();
+    const age = elapsed - 0.6;
+    if (age > circuit + 2) elapsed = -56 - Math.random() * 28;
+    team.visible = age > 0 && age < circuit;
+    if (team.visible) {
+      const a = positionAt(team.position, age);
+      const incline = Math.atan((2 * Math.cos(2 * a)) / 15.8);
+      team.rotation.set(-0.115, a, incline, "YXZ");
+      team.scale.setScalar(
+        1.26 * T.MathUtils.smoothstep(Math.min(age, circuit - age), 0, 0.88),
+      );
+    }
+    dust(age);
+    drops.update(dt);
   };
 }

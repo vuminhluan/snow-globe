@@ -2,33 +2,52 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { VillageAudio, tracks } from "../src/audio.ts";
 
-test("the sleigh interrupts the selected score and resumes it on the next note", async () => {
-  let clock;
-  const starts = [];
+function player() {
+  let clock, suspend;
+  const starts = [],
+    fades = [];
   const noop = () => {};
   const node = () => ({ connect: (next) => next, disconnect: noop });
+  function source(type) {
+    const event = { type };
+    return {
+      ...node(),
+      playbackRate: {},
+      frequency: {
+        setValueAtTime: (hz) => (event.hz = hz),
+        exponentialRampToValueAtTime: (hz) => (event.bend = hz),
+      },
+      start(at) {
+        event.at = at;
+        starts.push(event);
+      },
+      stop(end) {
+        event.end = end;
+      },
+    };
+  }
   const context = {
     sampleRate: 100,
     currentTime: 0,
-    resume: noop,
+    resume() {
+      this.state = "running";
+    },
+    suspend() {
+      this.state = "suspended";
+    },
     createBuffer: () => ({ getChannelData: () => new Float32Array(300) }),
     createGain: () => ({
       ...node(),
       gain: {
-        setTargetAtTime: noop,
+        setTargetAtTime: (value) => fades.push(value),
         cancelScheduledValues: noop,
         setValueAtTime: noop,
+        linearRampToValueAtTime: noop,
         exponentialRampToValueAtTime: noop,
       },
     }),
-    createOscillator: () => ({
-      ...node(),
-      frequency: {},
-      start(t) {
-        starts.push([t, this.frequency.value]);
-      },
-      stop: noop,
-    }),
+    createOscillator: () => source("tone"),
+    createBufferSource: () => source("noise"),
   };
   globalThis.AudioContext = class {
     constructor() {
@@ -36,27 +55,113 @@ test("the sleigh interrupts the selected score and resumes it on the next note",
     }
   };
   globalThis.window = {
-    clearTimeout: noop,
-    clearInterval: noop,
+    clearTimeout: () => (suspend = undefined),
+    clearInterval: () => (clock = undefined),
     setInterval: (fn) => (clock = fn),
+    setTimeout: (fn) => (suspend = fn),
   };
-  const audio = new VillageAudio();
-  await audio.setEnabled(true);
+  return {
+    audio: new VillageAudio(),
+    starts,
+    fades,
+    context,
+    tick(t) {
+      context.currentTime = t;
+      clock?.();
+    },
+    sleep() {
+      suspend?.();
+    },
+  };
+}
+
+test("sound starts muted, the music box cycles even when muted, and mute stops scheduling", async () => {
+  const { audio, starts, fades, tick, sleep, context } = player();
+  assert.equal(audio.enabled, false);
+  assert.equal(audio.track, 0);
+  for (const effect of ["sleigh", "paper", "gift", "cup", "penguin"])
+    audio.ring(effect);
   audio.ring("music");
   assert.equal(audio.track, 1);
-  context.currentTime = 0.2;
+  assert.equal(starts.length, 0);
+  await audio.setEnabled(true);
+  for (const next of [2, 0, 1]) {
+    const before = starts.length;
+    audio.ring("music");
+    assert.equal(audio.track, next);
+    assert.equal(fades.at(-1), 0);
+    assert.ok(starts.length > before);
+  }
+  await audio.setEnabled(false);
+  const before = starts.length;
+  sleep();
+  assert.equal(context.state, "suspended");
+  tick(2);
+  audio.ring("sleigh");
+  assert.equal(starts.length, before);
+  await audio.setEnabled(true);
+  assert.equal(audio.track, 1);
+  assert.equal(context.state, "running");
+  assert.ok(starts.length > before);
+});
+
+test("all three scores play through the loop boundary at their own tempos", async () => {
+  assert.deepEqual(
+    tracks.map((t) => t.name),
+    ["Lantern Waltz", "Skating Day", "Midnight Snow"],
+  );
+  for (const [index, track] of tracks.entries()) {
+    const { bpm, bars, beats } = track;
+    const duration = (60 * bars.length * beats) / bpm;
+    assert.ok(duration >= 60 && duration <= 120);
+    for (const bar of bars) assert.ok(bar.length <= 1 + 2 * beats);
+    const { audio, tick, starts } = player();
+    for (let i = 0; i < index; i++) audio.ring("music");
+    await audio.setEnabled(true);
+    const opening = starts.map((event) => event.hz);
+    assert.ok(opening.length > 0);
+    for (let i = 1; i <= duration * 10; i++) tick(i / 10);
+    const reprise = starts.filter((event) => event.at >= duration);
+    assert.deepEqual(
+      reprise.map((event) => event.hz),
+      opening,
+    );
+    assert.ok(Math.abs(reprise[0].at - starts[0].at - duration) < 1e-6);
+    assert.ok(starts.every((event) => event.hz > 0 && event.end > event.at));
+  }
+});
+
+test("a brief sleigh cue leaves the ongoing score and its timing intact", async () => {
+  const { audio, tick, starts, fades } = player();
+  await audio.setEnabled(true);
+  tick(0.1);
   const before = starts.length;
   audio.ring("sleigh");
-  const scheduled = starts.length;
-  assert.ok(scheduled > before + 20);
-  context.currentTime = 8;
-  clock();
-  assert.equal(starts.length, scheduled);
-  context.currentTime = 11.3;
-  clock();
-  assert.equal(audio.track, 1);
-  assert.equal(
-    starts[scheduled][1],
-    440 * 2 ** ((tracks[1].tune[1] - 69) / 12),
-  );
+  const cue = starts.slice(before);
+  assert.ok(cue.some((event) => event.type === "tone"));
+  assert.ok(cue.every((event) => event.end < 1.5));
+  const after = starts.length;
+  tick(0.4);
+  tick(0.8);
+  assert.ok(starts.length > after);
+  assert.ok(Math.abs(starts[after].at - (0.06 + 60 / tracks[0].bpm)) < 1e-6);
+  assert.equal(fades.length, 1);
+  assert.equal(audio.track, 0);
+});
+
+test("paper, lid, cup and penguin sounds are distinct and short", async () => {
+  const { audio, starts } = player();
+  await audio.setEnabled(true);
+  function effect(item) {
+    const before = starts.length;
+    audio.ring(item);
+    const events = starts.slice(before);
+    assert.ok(events.length && events.every((event) => event.end < 0.6));
+    return events;
+  }
+  assert.ok(effect("paper").every((e) => e.type === "noise"));
+  const box = effect("gift");
+  assert.ok(box.some((e) => e.type === "noise") && box.some((e) => e.hz));
+  assert.ok(effect("cup").every((e) => e.hz && !e.bend));
+  assert.ok(effect("penguin").some((e) => e.bend));
 });

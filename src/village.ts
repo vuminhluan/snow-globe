@@ -1,29 +1,43 @@
+import { snowFriend } from "./snowman.ts";
+import { surprises, lakeVisitor } from "./surprises.ts";
 import { flyby, snowyPine } from "./winter.ts";
 import { makeCafe } from "./cafe.ts";
 import { hangingCards } from "./cards.ts";
 import * as T from "three";
 import { chimneySmoke } from "./smoke.ts";
-import { cafe, friends, houses, lake, lamps, pines } from "./layout.ts";
+import {
+  cottageWidth,
+  cottageDepth,
+  cafe,
+  friends,
+  houses,
+  lake,
+  lamps,
+  pines,
+} from "./layout.ts";
 import { terrain } from "./terrain.ts";
 import {
   ball,
   bake,
   cottageModel,
-  isTallCottage,
   glowMap,
   gold,
   group,
   lamp,
   pine,
+  perimeterTrees,
   present,
   red,
   shape,
-  snowmanModel,
   TAU,
   treeModel,
 } from "./model.ts";
 export type Item =
   | "sleigh"
+  | "paper"
+  | "cup"
+  | "gift"
+  | "penguin"
   | "pine"
   | "music"
   | "tree"
@@ -138,19 +152,20 @@ export function makeVillage(scene: T.Scene, play: (item: Item) => void) {
   tree.add(garland);
   const topper = halo(tree, 0, 3.64, 0.03, 1.52, 0.89);
   const gifts = group(tree);
-  for (let i = 0; i < 13; i++) {
+  for (let i = 1; i < 13; i++) {
     const a = (i * TAU) / 13;
     present(
       gifts,
-      Math.sin(a) * 1.035,
-      Math.cos(a) * 1.035,
-      0.18 + 0.079 * (i % 3),
+      Math.sin(a) * (i === 1 || i === 12 ? 1.54 : 1.035),
+      Math.cos(a) * 1.035 - (i === 1 || i === 12 ? 0.38 : 0),
+      i === 1 || i === 12 ? 0.145 : 0.18 + 0.079 * (i % 3),
       [red, "#328376", "#e6b365", "#a34a5e"][i % 4],
       i % 4 === 2 ? red : gold,
       a + 0.2,
     );
   }
   bake(gifts);
+  ticks.push(surprises(scene));
   const cards = hangingCards(scene);
   let pattern = 0;
   interactive(tree, "tree", () => {
@@ -171,7 +186,12 @@ export function makeVillage(scene: T.Scene, play: (item: Item) => void) {
   const prototype = group(new T.Group());
   pine(prototype, 0, 0, 1);
   bake(prototype);
+  const border = pines.filter(([x, z]) => Math.hypot(x, z) > 21.5);
+  const wind = perimeterTrees(scene, prototype, border);
+  wind(0);
+  ticks.push(wind);
   for (const [x, z, size] of pines) {
+    if (Math.hypot(x, z) > 21.5) continue;
     if ([11.85, 6.75, -5.35, 18.6].includes(z)) {
       ticks.push(snowyPine(scene, x, z, size));
       continue;
@@ -211,15 +231,15 @@ export function makeVillage(scene: T.Scene, play: (item: Item) => void) {
     if (o instanceof T.Mesh && o !== beyond) o.material = distantTrees;
   });
   horizon.visible = false;
-  const addSmoke = chimneySmoke(scene, houses.length);
+  const addSmoke = chimneySmoke(scene, houses.length - 1);
   houses.forEach(([x, z, yaw], i) => {
     if (i === cafe.index) return;
     const home = group(scene, x, 0, z);
     home.rotation.y = yaw;
     home.scale.set(
-      isTallCottage(i) ? 2.42 : 3.23,
+      cottageWidth(i),
       2.49 + 0.14 * ((i * 3) % 5),
-      2.89 + 0.15 * (i % 3),
+      cottageDepth(i),
     );
     const building = group(home);
     const chimney = cottageModel(building, illumination(home, "cottage", i), i);
@@ -238,34 +258,7 @@ export function makeVillage(scene: T.Scene, play: (item: Item) => void) {
     friend.userData.hitRadius = 22;
     friend.userData.hitHeight = 0.88;
     friend.scale.setScalar(1.48);
-    const { arm, outfits } = snowmanModel(friend);
-    arm.removeFromParent();
-    bake(friend);
-    bake(arm);
-    friend.add(arm, ...outfits);
-    let outfit = 0,
-      last = -1;
-    function dress() {
-      outfits.forEach((o, i) => (o.visible = i === outfit));
-    }
-    dress();
-    let seconds = 0;
-    interactive(friend, "snowman", () => {
-      const choices = [0, 1, 2, 3].filter((n) => n !== last && n !== outfit);
-      last = choices[Math.floor(Math.random() * choices.length)];
-      if (last === 3) seconds = 2.25;
-      else {
-        outfit = last;
-        dress();
-        seconds = 0;
-      }
-    });
-    ticks.push((_, dt) => {
-      seconds = Math.max(0, seconds - dt);
-      const wave = Math.sin((2.25 - seconds) * 11) * Math.min(1, seconds * 3);
-      arm.rotation.z = wave * 0.61;
-      friend.rotation.z = wave * 0.11;
-    });
+    ticks.push(snowFriend(friend));
   }
   const ice = group(scene, lake.x, 0.03, lake.z);
   const surface = shape(
@@ -306,6 +299,7 @@ export function makeVillage(scene: T.Scene, play: (item: Item) => void) {
     }
   }
   bake(marks);
+  ticks.push(lakeVisitor(ice, () => play("penguin")));
   let shimmer = 0;
   interactive(ice, "lake", () => (shimmer = 3));
   const sparkles = Array.from({ length: 48 }, (_, i) => {
@@ -340,16 +334,10 @@ export function makeVillage(scene: T.Scene, play: (item: Item) => void) {
       horizon.visible = opacity > 0;
       beyond.material.opacity = distantTrees.opacity = opacity;
     },
-    update(
-      t: number,
-      dt: number,
-      fixed: boolean,
-      inCafe: boolean,
-      overview = false,
-    ) {
+    update(t: number, dt: number, fixed: boolean, inCafe: boolean) {
       windowView(inCafe, dt);
       flight(dt);
-      cards(t, fixed, overview);
+      cards(t, fixed);
       for (const tick of ticks) tick(t, dt);
     },
   };

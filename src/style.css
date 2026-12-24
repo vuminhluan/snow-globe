@@ -530,3 +530,54 @@ article button.round:hover {
     width: 23%;
   }
 }
+
+article {
+  position: relative;
+  perspective: 1150px;
+}
+article img.cover {
+  pointer-events: none;
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  margin: 0;
+  transform-origin: left center;
+  backface-visibility: hidden;
+  transform: rotateY(-135deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] .cover {
+    animation: unfold 860ms 90ms cubic-bezier(0.38, 0.05, 0.36, 1) both;
+  }
+  dialog[open],
+  dialog[open]::backdrop {
+    animation: appear 220ms ease-out;
+  }
+}
+@keyframes unfold {
+  from {
+    transform: rotateY(0);
+  }
+  to {
+    transform: rotateY(-135deg);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  dialog {
+    width: min(88vw, 580px);
+  }
+  dialog article {
+    padding-inline: 6%;
+    font-size: 1.15rem;
+  }
+  dialog article img:not(.cover) {
+    float: left;
+    margin: 8% 4% 0 0;
+  }
+}

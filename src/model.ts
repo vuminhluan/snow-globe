@@ -1,3 +1,4 @@
+import { ornaments, isTallCottage } from "./layout.ts";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -178,6 +179,42 @@ function bake(p: T.Group) {
     reduced.set(geometry, mergeGeometries(far));
     shape(p, geometry, m);
   }
+}
+
+export function perimeterTrees(
+  scene: T.Scene,
+  prototype: T.Group,
+  trees: number[][],
+) {
+  // The outer ring is seen at a distance. Batch neighboring trees in arcs so
+  // the frustum can still cull most of them from street-level viewpoints.
+  const trunk = prototype.children[0] as T.Mesh;
+  const geometry = reduced.get(trunk.geometry)!;
+  const matrix = new T.Matrix4(),
+    scale = new T.Vector3();
+  const arcs: T.InstancedMesh[] = [];
+  for (let start = 0; start < trees.length; start += 8) {
+    const arc = new T.InstancedMesh(
+      geometry,
+      trunk.material,
+      Math.min(8, trees.length - start),
+    );
+    arc.castShadow = arc.receiveShadow = true;
+    arc.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    scene.add(arc);
+    arcs.push(arc);
+  }
+  return (t: number) => {
+    for (const [i, arc] of arcs.entries()) {
+      for (let j = 0; j < arc.count; j++) {
+        const [x, z, s] = trees[i * 8 + j];
+        matrix.makeRotationZ(0.016 * Math.sin(t * 0.78 + x + z));
+        matrix.scale(scale.setScalar(s));
+        arc.setMatrixAt(j, matrix.setPosition(x, 0, z));
+      }
+      arc.instanceMatrix.needsUpdate = true;
+    }
+  };
 }
 
 // Switch geometry only. Materials, transforms and picking stay on the same mesh.
@@ -501,9 +538,7 @@ function treeModel(
     }
     line(p, wire, 0.012, "#b49354");
     const colors = ["#de3b44", "#f9bd58", "#fee4bc", "#cf454b"];
-    for (let j = 0; j < 9 - i; j++) {
-      const a = (j * TAU) / (9 - i) + 0.25 + i * 0.39,
-        rr = r * (0.8 + 0.028 * Math.cos(a * 8 + i * 0.6));
+    for (const [j, { angle: a, radius: rr }] of ornaments(i, r).entries()) {
       const x = Math.sin(a) * rr,
         z = Math.cos(a) * rr,
         yy = y + h * 0.31;
@@ -530,7 +565,6 @@ function windowFrame(
   block(p, x, y, z + 0.075, w, 0.04, 0.03, ivory);
   block(p, x, y - h / 2 - 0.045, z + 0.045, w + 0.17, 0.08, 0.15, snow);
 }
-export const isTallCottage = (index: number) => [0, 8, 12].includes(index);
 function cottageModel(
   p: T.Group,
   light: T.MeshStandardMaterial,
@@ -702,14 +736,18 @@ function cottageModel(
   return chimney;
 }
 function snowmanModel(p: T.Group) {
-  ball(p, 0, 0.37, 0, 0.43, 0.42, 0.415, snow);
-  ball(p, 0, 0.85, 0.01, 0.32, 0.34, 0.31, snow);
-  ball(p, 0, 1.28, 0.025, 0.279, 0.275, 0.266, snow);
+  const base = group(p);
+  const torso = group(p);
+  const head = group(p, 0, 1.28, 0);
+  const face = group(head, 0, -1.28);
+  ball(base, 0, 0.37, 0, 0.43, 0.42, 0.415, snow);
+  ball(torso, 0, 0.85, 0.01, 0.32, 0.34, 0.31, snow);
+  ball(face, 0, 1.28, 0.025, 0.279, 0.275, 0.266, snow);
   const coal = "#342f33";
   for (const x of [-0.094, 0.094])
-    ball(p, x, 1.33, 0.272, 0.034, 0.038, 0.027, coal);
+    ball(face, x, 1.33, 0.272, 0.034, 0.038, 0.027, coal);
   const nose = shape(
-    p,
+    face,
     new T.ConeGeometry(0.056, 0.19, 16),
     "#db813c",
     0.002,
@@ -717,7 +755,7 @@ function snowmanModel(p: T.Group) {
     0.328,
   );
   nose.rotation.x = Math.PI * 0.48;
-  const smile = group(p, 0, 1.206, 0.247);
+  const smile = group(head, 0, -0.074, 0.247);
   for (let j = -2; j <= 2; j++)
     ball(
       smile,
@@ -729,9 +767,25 @@ function snowmanModel(p: T.Group) {
       0.014,
       coal,
     );
+  bake(face);
+  bake(smile);
+  const brows = group(head);
+  for (const side of [-1, 1])
+    block(
+      brows,
+      side * 0.094,
+      0.09,
+      0.28,
+      0.122,
+      0.028,
+      0.024,
+      coal,
+    ).rotation.z = side * 0.42;
+  bake(brows);
+  brows.visible = false;
   for (let j = 0; j < 3; j++)
     ball(
-      p,
+      j === 2 ? base : torso,
       0,
       0.92 - j * 0.195,
       0.315 + (j === 2 ? 0.044 : 0),
@@ -741,11 +795,13 @@ function snowmanModel(p: T.Group) {
       coal,
     );
   const outfits = [red, "#267681", "#201f25"].map((color, index) => {
-    const clothes = group(p);
+    const clothes = group(torso);
+    const cap = group(p, 0, 1.5, 0);
+    const hatParts = group(cap, 0, -1.5);
     if (index === 2) {
-      cyl(clothes, 0, 1.5, 0, 0.36, 0.36, 0.068, color);
-      cyl(clothes, 0, 1.72, 0, 0.232, 0.24, 0.41, color);
-      cyl(clothes, 0, 1.58, 0, 0.243, 0.246, 0.087, red);
+      cyl(hatParts, 0, 1.5, 0, 0.36, 0.36, 0.068, color);
+      cyl(hatParts, 0, 1.72, 0, 0.232, 0.24, 0.41, color);
+      cyl(hatParts, 0, 1.58, 0, 0.243, 0.246, 0.087, red);
       for (const sign of [-1, 1]) {
         ball(
           clothes,
@@ -784,7 +840,7 @@ function snowmanModel(p: T.Group) {
           0.013,
           trim,
         ).rotation.z = 0.2;
-      const hat = group(clothes, 0, 1.47, 0.02);
+      const hat = group(hatParts, 0, 1.47, 0.02);
       hat.rotation.z = index ? 0.19 : -0.13;
       ball(hat, 0, 0.065, 0, 0.283, 0.25, 0.278, color);
       cyl(hat, 0, 0.02, 0, 0.292, 0.29, 0.105, color, 24);
@@ -804,10 +860,10 @@ function snowmanModel(p: T.Group) {
       ball(hat, 0, 0.332, 0, 0.096, 0.096, 0.096, trim);
     }
     bake(clothes);
-    clothes.removeFromParent();
-    return clothes;
+    bake(cap);
+    return { clothes, cap };
   });
-  const arm = group(p, 0.26, 0.86, 0.01);
+  const arm = group(torso, 0.26, 0.86, 0.01);
   line(
     arm,
     [
@@ -828,7 +884,7 @@ function snowmanModel(p: T.Group) {
     bark,
   );
   line(
-    p,
+    torso,
     [
       [-0.26, 0.86, 0],
       [-0.43, 1.0, 0],
@@ -838,7 +894,7 @@ function snowmanModel(p: T.Group) {
     bark,
   );
   line(
-    p,
+    torso,
     [
       [-0.43, 1.0, 0],
       [-0.56, 1.04, 0.05],
@@ -846,7 +902,9 @@ function snowmanModel(p: T.Group) {
     0.021,
     bark,
   );
-  return { arm, outfits };
+  bake(base);
+  bake(arm);
+  return { arm, outfits, head, base, torso, smile, brows };
 }
 function present(
   p: T.Group,
@@ -934,6 +992,7 @@ export {
   makeBase,
   pine,
   treeModel,
+  starShape,
   cottageModel,
   snowmanModel,
   present,

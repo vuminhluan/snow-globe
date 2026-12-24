@@ -73,7 +73,7 @@ for (const touch of [false, true]) {
       rig.rotate(178, 45);
       rig.update(0);
       const village = rig.camera.matrixWorld.clone();
-      for (const view of ["tree", "lake", "cafe", 0, 1, 2]) {
+      for (const view of ["tree", "lake", "cafe", 0, 1, 2, 3, 4, 5]) {
         rig.go("inside", view);
         rig.update(0.12);
         assert.deepEqual(rig.camera.matrixWorld, village);
@@ -129,3 +129,131 @@ for (const touch of [false, true]) {
     },
   );
 }
+
+import {
+  approaches,
+  lanes,
+  nearestPoint,
+  shrubs,
+  chooseBranches,
+  ornaments,
+} from "../src/layout.ts";
+
+test("all doorsteps lead to the closest lane without crossing scenery", () => {
+  assert.equal(houses.length, approaches.length);
+  const obstacles = [
+    ...benches.map(([x, z]) => [x, z, 1.2]),
+    ...lamps.map(([x, z]) => [x, z, 0.44]),
+    ...pines.map(([x, z, r]) => [x, z, r * 0.51]),
+    ...shrubs,
+  ];
+  for (const { door, end, length } of approaches) {
+    assert.ok(length > 1.5 && length < 3.5);
+    const distance = (p, a, b) => {
+      const [x, z] = nearestPoint(p, a, b);
+      return Math.hypot(p[0] - x, p[1] - z);
+    };
+    assert.equal(
+      Math.min(...lanes.map(([a, b]) => distance(door, a, b))),
+      length,
+    );
+    assert.ok(lanes.some(([a, b]) => distance(end, a, b) < 1e-8));
+    for (const [x, z, r] of obstacles)
+      assert.ok(
+        distance([x, z], door, end) > r + 0.55,
+        JSON.stringify([door, x, z]),
+      );
+  }
+});
+
+test("six separated branch slots clear the baubles even at the edges of the random range", () => {
+  for (const n of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 0.99999]) {
+    const cards = chooseBranches(() => n);
+    assert.equal(cards.length, 6);
+    for (const [i, { angle, r, y }] of cards.entries()) {
+      const gap = (a, b) =>
+        Math.hypot(
+          r * Math.sin(angle) - b * Math.sin(a),
+          r * Math.cos(angle) - b * Math.cos(a),
+        );
+      for (const other of cards.slice(0, i))
+        assert.ok(gap(other.angle, other.r) > 1.4);
+      for (const o of ornaments(y < 5 ? 0 : 1, y < 5 ? 4 : 3.24))
+        assert.ok(gap(o.angle, o.radius) > 0.86);
+    }
+  }
+});
+
+for (const touch of [true, false]) {
+  test(
+    (touch ? "phone" : "desktop") +
+      " orbits stay on the same sphere and push/pull has no fade",
+    () => {
+      const rig = new CameraRig(touch);
+      rig.camera.aspect = touch ? 390 / 844 : 1.6;
+      for (const mode of ["globe", "village"]) {
+        const center = new Vector3(0, mode === "globe" ? 10 : 2, 0);
+        for (const zoom of [-10, 0.3, 0.5, 10]) {
+          rig.scale(zoom);
+          rig.update(0);
+          const d = rig.camera.position.distanceTo(center);
+          for (const [dx, dy] of [
+            [125, 0],
+            [0, 80],
+            [-150, -100],
+            [0, -1500],
+            [62, -1300],
+            [12, 2000],
+          ]) {
+            rig.rotate(dx, dy);
+            rig.update(0);
+            assert.ok(
+              Math.abs(rig.camera.position.distanceTo(center) - d) < 1e-8,
+            );
+          }
+        }
+        rig.go(mode);
+        rig.update(0.23);
+        assert.equal(rig.fade, 1);
+        rig.update(0.23);
+        rig.rotate(140, 40);
+        rig.update(0);
+        const q = rig.camera.quaternion.clone();
+        rig.go(mode === "globe" ? "village" : "globe");
+        let previous = rig.camera.position.length();
+        for (let i = 0; i < 20; i++) {
+          rig.update(0.05);
+          const d = rig.camera.position.length();
+          assert.ok(mode === "globe" ? d < previous : d > previous);
+          assert.equal(rig.fade, 0);
+          assert.ok(rig.camera.quaternion.angleTo(q) < 1e-6);
+          previous = d;
+        }
+        assert.equal(rig.changing, false);
+      }
+    },
+  );
+}
+
+test("Reset from inside fades to the default village instead of restoring a custom orbit", () => {
+  const rig = new CameraRig();
+  rig.camera.aspect = 1.6;
+  rig.go("village");
+  rig.update(1);
+  rig.go("village");
+  rig.update(1);
+  const initial = rig.camera.matrixWorld.clone();
+  rig.pan(70, 5, 700);
+  rig.rotate(200, 30);
+  rig.scale(-0.35);
+  rig.update(0);
+  assert.ok(!rig.camera.matrixWorld.equals(initial));
+  rig.go("inside", "lake");
+  rig.update(1);
+  rig.go("village", undefined, true);
+  rig.update(0.23);
+  assert.equal(rig.fade, 1);
+  rig.update(0.23);
+  assert.equal(rig.fade, 0);
+  assert.deepEqual(rig.camera.matrixWorld, initial);
+});

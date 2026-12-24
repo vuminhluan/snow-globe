@@ -1,55 +1,156 @@
 import type { Item } from "./village.ts";
 
-export const tracks = [
+// The first three pitches of each harmony are the bass and two inner voices.
+// Each bar gives the harmony followed by eighth-note attacks in MIDI pitches.
+// Zero and the unused end of a bar let the preceding notes ring out.
+type Harmony = [number, number, number];
+type Bar = [Harmony, ...number[]];
+const C: Harmony = [48, 64, 67],
+  G: Harmony = [43, 62, 71],
+  Am: Harmony = [45, 60, 64],
+  Em: Harmony = [40, 59, 67],
+  F: Harmony = [41, 60, 69],
+  Dm: Harmony = [50, 65, 69],
+  Bb: Harmony = [46, 62, 65],
+  C7: Harmony = [48, 64, 70],
+  G7: Harmony = [43, 59, 65];
+
+const waltz: Bar[] = [
+  [C, 76, 0, 79, 81, 79],
+  [Em, 71, 0, 74, 0, 76],
+  [F, 77, 0, 81, 0, 84],
+  [C, 79, 0, 0, 76, 74, 72],
+  [Am, 69, 0, 72, 76, 79],
+  [Dm, 77, 0, 76, 0, 74],
+  [G, 71, 0, 74, 0, 79],
+  [G7, 77, 0, 0, 0, 74, 75],
+];
+const skate: Bar[] = [
+  [F, 77, 81, 84, 0, 0, 81, 79, 77],
+  [Bb, 74, 0, 77, 0, 82, 0, 0, 81],
+  [G, 79, 71, 74, 0, 0, 79, 81, 83],
+  [C7, 84, 0, 0, 82, 81, 79],
+  [F, 81, 84, 81, 0, 0, 79, 77],
+  [Dm, 74, 77, 81, 0, 84, 0, 81],
+  [G, 79, 0, 0, 77, 76, 74, 71],
+  [C7, 72, 0, 0, 0, 0, 72, 74, 76],
+];
+const nocturne: Bar[] = [
+  [Am, 76, 0, 0, 0, 72, 0, 71],
+  [Em, 67],
+  [F, 0, 0, 69, 0, 72, 0, 76],
+  [C, 79],
+  [Dm, 77, 0, 0, 76, 74],
+  [Am, 72, 0, 0, 0, 69],
+  [G, 0, 0, 71, 0, 74],
+  [Em, 64],
+];
+
+type Track = {
+  name: string;
+  bpm: number;
+  beats: number;
+  bars: Bar[];
+};
+
+export const tracks: Track[] = [
   {
     name: "Lantern Waltz",
-    beat: 0.59,
-    bass: [48, 45, 53, 55],
-    tune: [
-      76, 79, 83, 0, 81, 79, 74, 0, 72, 76, 79, 0, 78, 74, 71, 0, 76, 79, 84,
-      83, 81, 0, 79, 76, 74, 78, 81, 0, 79, 0, 0, 0,
+    bpm: 72,
+    beats: 3,
+    bars: [
+      ...waltz,
+      ...waltz.slice(0, 4),
+      [F, 81, 0, 79, 0, 77],
+      [Dm, 74, 76, 77, 0, 81],
+      [G7, 79, 0, 77, 0, 74],
+      [C, 72, 0, 0, 0, 67, 71],
+      [Am, 72, 0, 76, 0, 81],
+      [Em, 79, 0, 0, 0, 76, 74],
+      [Dm, 74, 0, 77, 0, 81],
+      [G, 83, 0, 0, 0, 79],
+      [F, 84, 0, 0, 81, 79, 77],
+      [C, 76, 0, 0, 0, 72],
+      [Dm, 74, 0, 69, 0, 65],
+      [G7, 67, 0, 71, 74, 77],
+      ...waltz.slice(0, 4),
+      [Am, 72, 0, 76, 79, 81],
+      [F, 84, 0, 81, 0, 77],
+      [G7, 79, 0, 74, 0, 71],
+      [C, 72, 0, 0, 0, 67, 72],
     ],
   },
   {
     name: "Skating Day",
-    beat: 0.32,
-    bass: [53, 58, 55, 48],
-    tune: [
-      77, 81, 84, 0, 84, 81, 77, 81, 82, 86, 89, 0, 86, 82, 77, 0, 79, 82, 86,
-      0, 86, 84, 82, 79, 76, 79, 84, 88, 86, 84, 0, 0,
+    bpm: 120,
+    beats: 4,
+    bars: [
+      ...skate,
+      ...skate.slice(0, 4),
+      [F, 77, 0, 81, 84, 89, 0, 0, 88],
+      [Bb, 86, 0, 0, 84, 82, 0, 77],
+      [C7, 79, 82, 79, 0, 76, 0, 72],
+      [F, 77, 0, 0, 0, 0, 72, 74, 76],
+      [Dm, 77, 0, 0, 74, 69, 0, 74],
+      [Am, 76, 0, 0, 72, 69, 0, 72],
+      [Bb, 74, 77, 74, 0, 70, 0, 0, 74],
+      [F, 72, 0, 0, 0, 69, 72, 77],
+      [Dm, 81, 0, 0, 77, 74, 0, 0, 81],
+      [G, 83, 0, 0, 79, 74, 0, 0, 83],
+      [C, 84, 0, 79, 0, 76, 0, 79],
+      [C7, 82, 0, 0, 0, 0, 82, 81, 79],
+      ...skate,
+      [Bb, 82, 0, 0, 81, 82, 84, 86],
+      [F, 84, 0, 0, 81, 0, 77, 81],
+      [G, 79, 0, 0, 77, 76, 74, 71],
+      [C7, 72, 0, 0, 0, 0, 72, 74, 76],
+      [F, 77, 81, 84, 0, 0, 81, 79, 77],
+      [Bb, 74, 77, 82, 0, 0, 77, 74],
+      [C7, 76, 79, 82, 0, 79, 0, 76],
+      [F, 77, 0, 0, 0, 72],
     ],
   },
   {
     name: "Midnight Snow",
-    beat: 0.81,
-    bass: [45, 41, 48, 43],
-    tune: [
-      69, 0, 76, 0, 72, 0, 71, 69, 65, 0, 69, 0, 72, 0, 76, 0, 79, 0, 76, 0, 72,
-      0, 67, 0, 71, 0, 74, 0, 67, 0, 0, 0,
+    bpm: 60,
+    beats: 4,
+    bars: [
+      ...nocturne,
+      [F, 0, 0, 72, 0, 76],
+      [C, 79, 0, 0, 0, 76],
+      [G, 74, 0, 0, 0, 71],
+      [Am],
+      [Dm, 69, 0, 0, 0, 65, 0, 67],
+      [F, 69, 0, 0, 0, 72],
+      [G, 71, 0, 0, 0, 74],
+      [Em, 67],
+      ...nocturne.slice(0, 4),
+      [F, 81, 0, 0, 0, 76, 0, 72],
+      [Dm, 74],
+      [Em, 0, 0, 71, 0, 67],
+      [Am, 69],
     ],
   },
 ];
 
 export class VillageAudio {
   track = 0;
-  private resumeAt = 0;
+  enabled = false;
   private music?: GainNode;
   private context?: AudioContext;
   private master?: GainNode;
   private timer?: number;
   private suspendTimer?: number;
   private noise?: AudioBuffer;
-  private lastEffect = -1;
+  private lastEffect = new Map<Item, number>();
   private step = 0;
   private next = 0;
-  enabled = false;
+
   private init() {
     const ctx = (this.context = new AudioContext());
     const master = (this.master = ctx.createGain());
     master.gain.value = 0;
     master.connect(ctx.destination);
-    this.music = ctx.createGain();
-    this.music.connect(master);
     const buffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate),
       data = buffer.getChannelData(0);
     let previous = 0;
@@ -59,6 +160,7 @@ export class VillageAudio {
     }
     this.noise = buffer;
   }
+
   private note(
     midi: number,
     at: number,
@@ -66,46 +168,111 @@ export class VillageAudio {
     volume: number,
     harmonic = 1,
     output = this.master,
+    attack = 0.009,
+    bend = 0,
   ) {
     if (!this.context || !output) return;
     const ctx = this.context,
       osc = ctx.createOscillator(),
       amp = ctx.createGain();
-    osc.frequency.value = 440 * 2 ** ((midi - 69) / 12) * harmonic;
-    amp.gain.setValueAtTime(0.00001, at);
-    amp.gain.exponentialRampToValueAtTime(volume, at + 0.018);
+    const hz = 440 * 2 ** ((midi - 69) / 12) * harmonic;
+    osc.frequency.setValueAtTime(hz, at);
+    if (bend)
+      osc.frequency.exponentialRampToValueAtTime(
+        hz * 2 ** (bend / 12),
+        at + length * 0.6,
+      );
+    amp.gain.setValueAtTime(0, at);
+    amp.gain.linearRampToValueAtTime(volume, at + attack);
+    // Two slopes leave a soft resonant tail after the initial transient.
+    amp.gain.exponentialRampToValueAtTime(volume * 0.22, at + length * 0.45);
     amp.gain.exponentialRampToValueAtTime(0.00001, at + length);
     osc.connect(amp).connect(output);
     osc.start(at);
-    osc.stop(at + length + 0.03);
+    osc.stop(at + length + 0.01);
     osc.onended = () => {
       osc.disconnect();
       amp.disconnect();
     };
   }
+
+  private piano(n: number, at: number, volume: number, length: number) {
+    this.note(n, at, length, volume, 1, this.music);
+    this.note(n, at, length * 0.7, volume * 0.36, 2.002, this.music);
+    this.note(n, at, length * 0.24, volume * 0.17, 3.009, this.music, 0.005);
+  }
+  private pluck(n: number, at: number, volume: number) {
+    this.note(n, at, 0.52, volume, 1, this.music, 0.004);
+    this.note(n, at, 0.25, volume * 0.44, 2, this.music, 0.003);
+    this.note(n, at, 0.11, volume * 0.26, 4.01, this.music, 0.002);
+  }
+  private strings(chord: Harmony, at: number, duration: number) {
+    for (const n of chord) {
+      this.note(n, at, duration * 1.5, 0.013, 1, this.music, duration * 0.34);
+      this.note(
+        n,
+        at,
+        duration * 1.5,
+        0.011,
+        1.004,
+        this.music,
+        duration * 0.39,
+      );
+      this.note(n, at, duration * 1.4, 0.004, 2, this.music, duration * 0.3);
+    }
+  }
+  private playStep() {
+    const { bpm, beats, bars } = tracks[this.track];
+    const bar = Math.floor(this.step / (beats * 2));
+    const beat = this.step % (beats * 2);
+    const [chord, ...melody] = bars[bar];
+    const [bass, lo, hi] = chord;
+    const n = melody[beat];
+    const at = this.next;
+    const duration = (60 * beats) / bpm;
+    const accent = beat === 0 ? 1 : beat % 2 ? 0.71 : 0.88;
+    if (this.track === 0) {
+      if (n) this.piano(n, at, 0.08 * accent, 2.15);
+      if (beat === 0) {
+        this.piano(bass, at, 0.06, 2.4);
+        this.strings(chord, at, duration);
+      } else if (beat === 2 || beat === 4) {
+        this.piano(lo, at, 0.028, 1.2);
+        this.piano(hi, at + 0.025, 0.023, 1.2);
+      }
+    } else if (this.track === 1) {
+      if (n) this.pluck(n, at, 0.095 * accent);
+      if (beat === 0 || beat === 4)
+        this.pluck(bass + (beat ? 7 : 0), at, 0.085);
+      if (beat === 2 || beat === 6) {
+        this.pluck(lo, at, 0.039);
+        this.pluck(hi, at + 0.012, 0.033);
+      }
+      if (beat === 0 && bar % 4 === 2 && n) {
+        this.note(n + 12, at, 1.1, 0.021, 1, this.music);
+        this.note(n + 12, at, 0.62, 0.009, 2.72, this.music);
+      }
+    } else {
+      if (n) this.piano(n, at, 0.054 * accent, 4.1);
+      if (beat === 0) this.strings(chord, at, duration);
+    }
+    this.step = (this.step + 1) % (bars.length * beats * 2);
+    this.next += 30 / bpm;
+  }
   private clock() {
     if (!this.context || !this.enabled) return;
-    const { tune, bass, beat } = tracks[this.track];
-    if (this.context.currentTime < this.resumeAt) return;
     this.next = Math.max(this.next, this.context.currentTime);
-    while (this.next < this.context.currentTime + 0.19) {
-      const n = tune[this.step % tune.length];
-      if (n) {
-        this.note(n, this.next, beat * 3.1, 0.095, 1, this.music);
-        this.note(n, this.next, beat, 0.026, 2.003, this.music);
-      }
-      if (this.step % 8 === 0)
-        this.note(
-          bass[Math.floor(this.step / 8) % 4],
-          this.next,
-          beat * 6,
-          0.038,
-          1,
-          this.music,
-        );
-      this.step++;
-      this.next += beat;
-    }
+    while (this.next < this.context.currentTime + 0.22) this.playStep();
+  }
+  private startScore() {
+    if (!this.context || !this.master || !this.enabled) return;
+    // Fade any notes already queued on the previous score's bus.
+    const t = this.context.currentTime;
+    this.music?.gain.setTargetAtTime(0, t, 0.055);
+    this.music = this.context.createGain();
+    this.music.connect(this.master);
+    this.next = t + 0.06;
+    this.clock();
   }
   async setEnabled(value: boolean) {
     window.clearTimeout(this.suspendTimer);
@@ -117,62 +284,78 @@ export class VillageAudio {
     const gain = this.master.gain,
       t = ctx.currentTime;
     gain.cancelScheduledValues(t);
-    gain.setTargetAtTime(value ? 0.29 : 0, t, 0.12);
+    gain.setTargetAtTime(value ? 0.29 : 0, t, value ? 0.085 : 0.025);
     window.clearInterval(this.timer);
     if (value) {
-      this.next = t + 0.06;
-      this.clock();
-      this.timer = window.setInterval(() => this.clock(), 100);
+      this.startScore();
+      this.timer = window.setInterval(() => this.clock(), 90);
     } else
       this.suspendTimer = window.setTimeout(() => {
         if (!this.enabled) void ctx.suspend();
       }, 650);
   }
+  private rustle(at: number, rate: number, volume: number, length: number) {
+    const ctx = this.context!;
+    const puff = ctx.createBufferSource(),
+      amp = ctx.createGain();
+    puff.buffer = this.noise!;
+    puff.playbackRate.value = rate;
+    amp.gain.setValueAtTime(0, at);
+    amp.gain.linearRampToValueAtTime(volume, at + length * 0.18);
+    amp.gain.exponentialRampToValueAtTime(0.001, at + length);
+    puff.connect(amp).connect(this.master!);
+    puff.start(at, Math.random() * 0.5);
+    puff.stop(at + length);
+  }
   ring(item: Item) {
     if (item === "music") {
       this.track = (this.track + 1) % tracks.length;
       this.step = 0;
-      this.next = this.context?.currentTime ?? 0;
-      this.clock();
+      this.startScore();
       return;
     }
     if (!this.enabled || !this.context) return;
-    const ctx = this.context,
-      at = ctx.currentTime;
-    if (item === "sleigh") {
-      const gain = this.music!.gain;
-      this.resumeAt = at + 10.9;
-      gain.cancelScheduledValues(at);
-      gain.setTargetAtTime(0, at, 0.15);
-      gain.setTargetAtTime(1, this.resumeAt, 0.18);
-      for (let i = 0; i < 16; i++) {
-        const t = at + (i < 8 ? 0 : 8.9) + (i % 8) * 0.18;
-        for (const partial of [1, 1.47, 2.66])
-          this.note(i % 2 ? 92 : 96, t, 0.53, 0.038, partial);
-      }
-      [
-        76, 79, 84, 84, 83, 79, 81, 0, 77, 81, 86, 86, 84, 83, 79, 0, 76, 79,
-        84, 88, 86, 83, 84,
-      ].forEach((n, i) => {
-        if (n) this.note(n, at + 1.45 + i * 0.33, 1.27, 0.115);
-      });
-      return;
-    }
-    if (at - this.lastEffect < 0.1) return;
-    this.lastEffect = at;
-    if (item === "chimney" || item === "pine") {
-      const puff = ctx.createBufferSource(),
-        amp = ctx.createGain();
-      puff.buffer = this.noise!;
-      puff.playbackRate.value =
-        item === "pine" ? 2.5 : 0.8 + Math.random() * 0.42;
-      amp.gain.setValueAtTime(0, at);
-      amp.gain.linearRampToValueAtTime(0.82, at + 0.065);
-      amp.gain.exponentialRampToValueAtTime(0.001, at + 0.7);
-      puff.connect(amp).connect(this.master!);
-      puff.start(at);
-      puff.stop(at + 0.71);
-      return;
+    const at = this.context.currentTime;
+    if (at - (this.lastEffect.get(item) ?? -1) < 0.085) return;
+    this.lastEffect.set(item, at);
+    switch (item) {
+      case "sleigh":
+        [91, 96, 95, 98, 100].forEach((n, i) => {
+          const t = at + [0, 0.12, 0.34, 0.46, 0.69][i];
+          this.note(n, t, 0.62, 0.049);
+          this.note(n, t, 0.34, 0.023, 1.49);
+          this.note(n, t, 0.24, 0.011, 2.67);
+          this.rustle(t, 3.1, 0.12, 0.088);
+        });
+        return;
+      case "paper":
+      case "gift":
+        this.rustle(at, 2.3, 0.43, 0.26);
+        this.rustle(at + 0.085, 3.6, 0.35, 0.18);
+        this.rustle(at + 0.18, 1.7, 0.26, 0.27);
+        if (item === "gift")
+          this.note(65, at + 0.14, 0.15, 0.115, 1, this.master, 0.006, 12);
+        return;
+      case "cup":
+        this.note(91, at, 0.48, 0.066);
+        this.note(91, at, 0.24, 0.027, 2.29);
+        this.note(91, at, 0.13, 0.012, 3.57);
+        return;
+      case "penguin":
+        for (const h of [1, 2, 3]) {
+          this.note(74, at, 0.145, 0.075 / h, h, this.master, 0.025, 7);
+          this.note(81, at + 0.125, 0.24, 0.081 / h, h, this.master, 0.02, -5);
+        }
+        return;
+      case "chimney":
+      case "pine":
+        this.rustle(
+          at,
+          item === "pine" ? 2.5 : 0.8 + Math.random() * 0.42,
+          0.82,
+          0.7,
+        );
+        return;
     }
     const motif = {
       tree: [84, 88, 91, 96],

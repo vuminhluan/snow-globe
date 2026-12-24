@@ -78,6 +78,7 @@ export class GlobeWorld {
       (stop) => this.go("inside", stop),
       (index) => {
         this.rig.locked = true;
+        play("paper");
         showNote(index, () => {
           this.rig.locked = false;
           canvas.focus();
@@ -88,9 +89,9 @@ export class GlobeWorld {
     this.resize();
     this.renderer.setAnimationLoop(this.frame);
   }
-  go(mode: Mode, stop?: Viewpoint) {
+  go(mode: Mode, stop?: Viewpoint, reset = false) {
     if (this.rig.changing || this.rig.locked) return;
-    this.rig.go(mode, stop);
+    this.rig.go(mode, stop, reset);
     this.change(this.rig.mode, true);
   }
   shake() {
@@ -137,7 +138,6 @@ export class GlobeWorld {
       dt,
       rig.fixed || this.reduced.matches,
       cafe,
-      rig.mode === "village",
     );
     this.snow.visible(!cafe);
     this.snow.update(this.reduced.matches ? dt * 0.3 : dt);

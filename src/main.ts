@@ -111,7 +111,11 @@ try {
   );
   get("outside").onclick = () => world.go("globe");
   get("reset").onclick = () =>
-    world.go(document.body.dataset.mode === "globe" ? "globe" : "village");
+    world.go(
+      document.body.dataset.mode === "globe" ? "globe" : "village",
+      undefined,
+      true,
+    );
   get("exit").onclick = get("village").onclick = () => world.go("village");
   get("tree").onclick = () => world.go("inside", "tree");
   get("lake").onclick = () => world.go("inside", "lake");

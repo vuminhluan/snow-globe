@@ -7,11 +7,53 @@ export const stops: Record<string, Point> = {
   park: [0, 20],
 };
 export const cafe = { x: -9, z: -15.7, yaw: 0.44, index: 5 };
-export const cardAnchors = [
-  { angle: 0, y: 3.27, r: 4.05 },
-  { angle: 2.08, y: 3.5, r: 4.04 },
-  { angle: -2.08, y: 3.37, r: 4.08 },
-];
+// The model and the branch picker share the same ornament positions.
+export function ornaments(i: number, r: number) {
+  return Array.from({ length: 9 - i }, (_, j) => {
+    const angle = (j * Math.PI * 2) / (9 - i) + 0.25 + i * 0.39;
+    const radius = r * (0.8 + 0.028 * Math.cos(angle * 8 + i * 0.6));
+    return { angle, radius };
+  });
+}
+export function chooseBranches(random = Math.random) {
+  const selected: { angle: number; y: number; r: number }[] = [];
+  for (const [i, center] of [0, 2.09, -2.09, 1.05, Math.PI, -1.05].entries()) {
+    const level = i < 3 ? 0 : 1;
+    const r = level ? 3.34 : 4.02;
+    const baubles = ornaments(level, level ? 3.24 : 4);
+    const distance = (a: number, b: number, radius: number) =>
+      Math.hypot(
+        r * Math.sin(a) - radius * Math.sin(b),
+        r * Math.cos(a) - radius * Math.cos(b),
+      );
+    const slots = [-0.21, -0.14, -0.07, 0, 0.07, 0.14, 0.21]
+      .map((offset) => center + offset)
+      // Exclude the sector that projects onto the café on narrow screens.
+      .filter(
+        (angle) =>
+          (i !== 3 || angle > 0.88) &&
+          baubles.every(
+            (b) =>
+              distance(angle, b.angle, b.radius) > 0.86 &&
+              Math.abs(
+                Math.atan2(
+                  Math.sin(angle - b.angle),
+                  Math.cos(angle - b.angle),
+                ),
+              ) > (level ? 0.27 : 0.24),
+          ) &&
+          selected.every((c) => distance(angle, c.angle, c.r) > 1.4),
+      );
+    const angle = slots[Math.floor(random() * slots.length)];
+    selected.push({
+      angle,
+      r,
+      y: (level ? 6.25 : 3.32) + (random() - 0.5) * 0.32,
+    });
+  }
+  return selected;
+}
+export const cardAnchors = chooseBranches();
 export const paths: [string, string][] = [["rear", "north"]];
 export const houses: [number, number, number][] = [];
 export const lamps: Point[] = [];
@@ -57,15 +99,15 @@ for (const s of [-1, 1]) {
     [s * 2.8, -8.25],
     [s * 13.55, 6.6],
     [s * 13.6, -6.3],
-    [s * 8.4, -12.4],
-    [s * 9.55, 12.2],
+    s === 1 ? [8.4, -12.4] : [-10.9, -12.03],
+    [s * 9.55, 11.32],
     [s * 4.1, 20.35],
   );
   benches.push(
     [s * 8.94, 2.79, -s * 0.23],
     [s * 7, -4.8, -s * 0.95],
     [s * 8.45, 16.8, -s * 2.18],
-    [s * 1.6, -13.45, 0],
+    [s === 1 ? 4.1 : -1.6, -13.45, 0],
   );
   pines.push(
     [s * 9.6, 1, 2.68],
@@ -91,3 +133,54 @@ export function neighbors(stop: string) {
     .filter((p) => p.includes(stop))
     .map(([a, b]) => (a === stop ? b : a));
 }
+
+export const isTallCottage = (index: number) => [0, 8, 12].includes(index);
+export const cottageWidth = (i: number) => (isTallCottage(i) ? 2.42 : 3.23);
+export const cottageDepth = (i: number) => 2.89 + 0.15 * (i % 3);
+export function nearestPoint(
+  [x, z]: Point,
+  [a, b]: Point,
+  [c, d]: Point,
+): Point {
+  const dx = c - a,
+    dz = d - b;
+  const u = Math.max(
+    0,
+    Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz)),
+  );
+  return [a + u * dx, b + u * dz];
+}
+export const lanes = paths.map(([a, b]) => [stops[a], stops[b]] as const);
+export const approaches = houses.map(([x, z, yaw], i) => {
+  const dx = i === cafe.index ? 2.38 : -0.27 * cottageWidth(i);
+  const dz = i === cafe.index ? 2.08 : 0.8 * cottageDepth(i);
+  const door: Point = [
+    x + dx * Math.cos(yaw) + dz * Math.sin(yaw),
+    z - dx * Math.sin(yaw) + dz * Math.cos(yaw),
+  ];
+  const distance = ([a, b]: Point) => Math.hypot(a - door[0], b - door[1]);
+  const end = lanes
+    .map(([a, b]) => nearestPoint(door, a, b))
+    .sort((a, b) => distance(a) - distance(b))[0];
+  return { door, end, length: distance(end) };
+});
+
+export const shrubs = houses.flatMap(([x, z, yaw], i) => {
+  if (i === cafe.index) return [];
+  return [
+    [1.4, 2.42, 0.56],
+    [0.76, 2.6, 0.33],
+    [-1.93, 2.2, 0.32],
+  ]
+    .map(([dx, dz, r]) => [
+      x + dx * Math.cos(yaw) + dz * Math.sin(yaw),
+      z - dx * Math.sin(yaw) + dz * Math.cos(yaw),
+      r,
+    ])
+    .filter(([x, z, r]) =>
+      approaches.every(({ door, end }) => {
+        const [a, b] = nearestPoint([x, z], door, end);
+        return Math.hypot(x - a, z - b) > r + 0.64;
+      }),
+    );
+});

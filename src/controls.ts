@@ -17,6 +17,7 @@ export function controls(
     if (o instanceof T.Mesh && !o.material.transparent) obstacles.push(o);
     if (o.userData.hitRadius) targets.push(o);
   });
+  const cards = targets.filter((o) => o.userData.action.kind === "card");
   const markers = [
     { button: document.getElementById("tree")!, at: new T.Vector3(0, 0, -1) },
     { button: document.getElementById("lake")!, at: new T.Vector3(0, 0.3, 14) },
@@ -33,8 +34,18 @@ export function controls(
     const edgeX = (x: number) => T.MathUtils.clamp(x, 27, w - 27);
     const edgeY = (y: number) =>
       T.MathUtils.clamp(y, 70, h - (h < 500 ? 65 : 112));
-    const lakeX = edgeX(((screen.x + 1) * w) / 2),
-      lakeY = edgeY(((1 - screen.y) * h) / 2);
+    const lakeX = edgeX(((screen.x + 1) * w) / 2);
+    let lakeY = edgeY(((1 - screen.y) * h) / 2);
+    // A distant lens must not intercept a tap on the near side of the tree.
+    for (const card of cards) {
+      card.getWorldPosition(screen).project(rig.camera);
+      const cy = ((1 - screen.y) * h) / 2;
+      if (
+        Math.abs(lakeX - ((1 + screen.x) * w) / 2) < 42 &&
+        Math.abs(lakeY - cy) < 42
+      )
+        lakeY = edgeY(cy - 46);
+    }
     screen.copy(tree.at).project(rig.camera);
     const center = ((screen.x + 1) * w) / 2;
     const offset = Math.max(
@@ -80,18 +91,28 @@ export function controls(
       y = 1 - (2 * (e.clientY - rect.top)) / rect.height;
     const hit = cast(x, y);
     if (rig.fixed && hit?.userData.action.kind !== "card") return;
+    const underTree = rig.inside && rig.stop === "tree";
+    if (!underTree && hit?.userData.action.kind === "gift") return;
     if (
       rig.mode === "globe" &&
       (hit?.userData.action.kind === "cafe" ||
         hit?.userData.action.kind === "card")
     )
       return;
-    if (rig.mode === "globe" || hit?.userData.hitRadius) return hit;
+    const touch = e.pointerType === "touch";
+    const behindTree =
+      touch && rig.mode === "village" && hit?.userData.action.kind === "pine";
+    if (rig.mode === "globe" || (hit?.userData.hitRadius && !behindTree))
+      return hit;
     // Enlarge tiny silhouettes without picking through the tree or a wall.
     let nearest: T.Object3D | undefined;
     let best = Infinity;
     for (const target of targets) {
-      if (!visible(target)) continue;
+      if (
+        !visible(target) ||
+        (!underTree && target.userData.action.kind === "gift")
+      )
+        continue;
       target
         .localToWorld(screen.set(0, target.userData.hitHeight ?? 0, 0))
         .project(rig.camera);
@@ -100,13 +121,19 @@ export function controls(
         ((screen.x - x) * rect.width) / 2,
         ((screen.y - y) * rect.height) / 2,
       );
+      // Prefer a face-on card over an edge-on one with a nearby projection.
+      const facing = target.userData.action.kind === "card" && !rig.inside;
+      const score = facing
+        ? d +
+          22 * (1 - Math.cos(rig.camera.rotation.y - target.parent!.rotation.y))
+        : d + (touch && target.userData.action.kind === "pine" ? 9 : 0);
       if (
-        d < best &&
-        d < target.userData.hitRadius * (e.pointerType === "touch" ? 1 : 0.6) &&
+        score < best &&
+        d < target.userData.hitRadius * (touch ? 1 : 0.6) &&
         cast(screen.x, screen.y) === target
       ) {
         nearest = target;
-        best = d;
+        best = score;
       }
     }
     return nearest ?? hit;
@@ -123,6 +150,7 @@ export function controls(
     pointers.set(e.pointerId, new T.Vector2(e.clientX, e.clientY));
     if (pointers.size > 1) {
       dragged = true;
+      subject = undefined;
       return;
     }
     down.set(e.clientX, e.clientY);
@@ -190,14 +218,15 @@ export function controls(
       if (rig.mode === "village") visit("cafe");
     } else {
       action.activate();
-      play(action.kind);
+      if (action.kind !== "sleigh" && action.kind !== "penguin")
+        play(action.kind);
     }
   };
   canvas.addEventListener(
     "wheel",
     (e) => {
       e.preventDefault();
-      dragged = true;
+      if (pointers.size || e.buttons & 1) return;
       rig.scale(
         T.MathUtils.clamp(
           e.deltaY * (e.deltaMode ? 0.045 : 0.0012),

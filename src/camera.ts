@@ -4,6 +4,10 @@ import { cafe, cardAnchors } from "./layout.ts";
 export type Mode = "globe" | "village" | "inside";
 export type Viewpoint = "tree" | "lake" | "cafe" | number;
 const { clamp, smoothstep } = T.MathUtils;
+const halfFov = (degrees: number) =>
+  Math.tan(T.MathUtils.degToRad(degrees / 2));
+const globeLens = halfFov(31),
+  villageLens = halfFov(49);
 const orbit = (y: number, pitch: number) => ({
   center: new T.Vector3(0, y, 0),
   yaw: 0,
@@ -25,9 +29,11 @@ export class CameraRig {
     t: number;
     duration: number;
     swapped: boolean;
+    travel: boolean;
   };
   fade = 0;
   locked = false;
+  private shell = 1;
 
   private touch: boolean;
   constructor(touch = false) {
@@ -38,7 +44,7 @@ export class CameraRig {
     return !!this.trip;
   }
   get glass() {
-    return Number(this.mode === "globe");
+    return this.shell;
   }
   get inside() {
     return Number(this.mode === "inside");
@@ -50,33 +56,53 @@ export class CameraRig {
     return this.mode === "globe" ? this.globe : this.village;
   }
 
-  go(mode: Mode, stop: Viewpoint = "tree") {
+  go(mode: Mode, stop: Viewpoint = "tree", reset = false) {
     if (this.changing || this.locked) return;
+    const travel =
+      !reset && mode !== this.mode && mode !== "inside" && !this.inside;
+    if (travel || (reset && mode !== this.mode)) {
+      const dest = mode === "globe" ? orbit(10, -0.34) : orbit(2, -0.61);
+      if (travel) {
+        dest.yaw = this.overview.yaw;
+        dest.pitch = this.overview.pitch;
+        if (mode === "village") {
+          dest.zoom = Math.min(1, this.globe.zoom);
+          dest.pitch = Math.min(
+            dest.pitch,
+            -Math.asin(
+              15 / (Math.max(56, 55 / this.camera.aspect) * dest.zoom),
+            ),
+          );
+        }
+      }
+      if (mode === "globe") this.globe = dest;
+      else this.village = dest;
+    }
     this.trip = {
+      travel,
       mode,
       stop,
       t: 0,
-      duration: this.touch ? 0.44 : 0.38,
+      duration: travel ? 1 : 0.46,
       swapped: false,
     };
   }
   private arrive(mode: Mode, stop: Viewpoint) {
-    if (mode === "globe") this.globe = orbit(10, -0.34);
-    if (mode === "village" && this.mode !== "inside") {
-      this.village = orbit(2, -0.61);
-      if (this.mode === "globe") this.village.yaw = this.globe.yaw;
+    if (mode === this.mode && mode !== "inside") {
+      if (mode === "globe") this.globe = orbit(10, -0.34);
+      else this.village = orbit(2, -0.61);
     }
     this.mode = mode;
     this.stop = stop;
     if (mode !== "inside") return;
     switch (stop) {
       case "tree":
-        this.eye.set(0, 1.62, 7.35);
-        this.look = { yaw: 0, pitch: 0.48 };
+        this.eye.set(0, 1.62, 9.28);
+        this.look = { yaw: 0, pitch: 0.1 };
         break;
       case "lake":
         this.eye.set(0, 1.56, 17.48);
-        this.look = { yaw: 0, pitch: 0.035 };
+        this.look = { yaw: 0, pitch: -0.12 };
         break;
       case "cafe":
         this.eye.set(
@@ -114,11 +140,7 @@ export class CameraRig {
     } else {
       const o = this.overview;
       o.yaw -= dx * 0.004;
-      o.pitch = clamp(
-        o.pitch - dy * 0.003,
-        this.glass ? -1.24 : -1.46,
-        this.glass ? -0.1 : -0.46,
-      );
+      o.pitch = clamp(o.pitch - dy * 0.003, -1.46, this.pitchLimit());
     }
   }
   scale(amount: number) {
@@ -126,12 +148,16 @@ export class CameraRig {
     const o = this.overview;
     o.zoom = clamp(o.zoom * Math.exp(amount), this.glass ? 0.49 : 0.32, 1.52);
   }
-  private distance() {
-    const { pitch, zoom } = this.overview;
+  private distance(o = this.overview) {
     const aspect = this.camera.aspect;
-    return this.glass
-      ? 139 * Math.max(1, 0.84 / aspect) * zoom
-      : Math.max(17.3 / -Math.sin(pitch), Math.max(56, 55 / aspect) * zoom);
+    return (
+      (o === this.globe
+        ? 139 * Math.max(1, 0.84 / aspect)
+        : Math.max(56, 55 / aspect)) * o.zoom
+    );
+  }
+  private pitchLimit() {
+    return this.mode === "globe" ? -0.1 : -Math.asin(15 / this.distance());
   }
   pan(dx: number, dy: number, height: number) {
     if (this.changing || this.mode !== "village" || this.locked) return;
@@ -139,27 +165,60 @@ export class CameraRig {
     const factor = (this.distance() * 0.91) / height;
     center.x -= factor * (dx * Math.cos(yaw) + dy * Math.sin(yaw));
     center.z -= factor * (dy * Math.cos(yaw) - dx * Math.sin(yaw));
+    center.y = 0;
     center.clampLength(0, 19);
+    center.y = 2;
   }
   update(dt: number) {
     const trip = this.trip;
     if (trip) {
       trip.t += dt / trip.duration;
+      if (trip.travel && trip.t < 1) {
+        const f = smoothstep(trip.t, 0, 1);
+        const from = this.overview;
+        const to = trip.mode === "globe" ? this.globe : this.village;
+        this.shell = trip.mode === "globe" ? f : 1 - f;
+        const pitch = T.MathUtils.lerp(from.pitch, to.pitch, f);
+        // Interpolate focus and orbit separately to avoid drifting sideways.
+        this.camera.position
+          .setFromSphericalCoords(
+            this.distance(from) ** (1 - f) * this.distance(to) ** f,
+            Math.PI / 2 + pitch,
+            from.yaw,
+          )
+          .addScaledVector(from.center, 1 - f)
+          .addScaledVector(to.center, f);
+        this.camera.rotation.set(pitch, from.yaw, 0, "YXZ");
+        // Interpolate the lens on the same logarithmic scale as distance.
+        this.camera.fov =
+          2 *
+          T.MathUtils.radToDeg(
+            Math.atan(
+              globeLens ** this.shell * villageLens ** (1 - this.shell),
+            ),
+          );
+        this.camera.updateProjectionMatrix();
+        this.camera.updateMatrixWorld();
+        return;
+      }
       // Render at least one fully covered frame, even when frames are slow.
       if (!trip.swapped && trip.t >= 0.5) {
         trip.swapped = true;
         this.arrive(trip.mode, trip.stop);
-        if (dt < trip.duration) trip.t = 0.5;
+        if (!trip.travel && dt < trip.duration) trip.t = 0.5;
       }
       this.fade = smoothstep(Math.min(trip.t, 1 - trip.t), 0, 0.48);
       if (trip.t >= 1) this.trip = undefined;
     }
+    this.shell = Number(this.mode === "globe");
+    if (!this.inside)
+      this.overview.pitch = Math.min(this.overview.pitch, this.pitchLimit());
     const camera = this.camera;
     const { pitch, yaw } = this.inside ? this.look : this.overview;
     if (this.inside) {
       camera.position.copy(this.eye);
       const fov = this.fixed ? 42 : this.stop === "cafe" ? 62 : 78;
-      const minWidth = this.fixed ? 37 : this.stop === "cafe" ? 38 : 36;
+      const minWidth = this.fixed ? 37 : this.stop === "cafe" ? 43 : 39;
       camera.fov = Math.max(
         fov,
         Math.min(
@@ -176,14 +235,6 @@ export class CameraRig {
       camera.position
         .setFromSphericalCoords(this.distance(), Math.PI / 2 + pitch, yaw)
         .add(this.overview.center);
-      // Leave room for the front shore above the toolbar. Ease back to
-      // the plaza center when zoomed in or looking almost straight down.
-      if (!this.glass)
-        camera.position.y -=
-          5.8 *
-          smoothstep(this.distance(), 36, 55) *
-          (1 - smoothstep(this.distance(), 66, 99)) *
-          (1 - smoothstep(-pitch, 0.68, 1.26));
       camera.fov = this.glass ? 31 : 49;
     }
     camera.rotation.set(pitch, yaw, 0, "YXZ");
