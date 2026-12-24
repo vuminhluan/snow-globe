@@ -133,7 +133,18 @@ export const tracks: Track[] = [
   },
 ];
 
+const samples = [
+  "shards",
+  "chuckle",
+  "release",
+  "powder",
+  "brass",
+  "brush",
+] as const;
+type Sample = (typeof samples)[number];
+
 export class VillageAudio {
+  private effects = new Map<Sample, AudioBuffer>();
   track = 0;
   enabled = false;
   private music?: GainNode;
@@ -159,6 +170,15 @@ export class VillageAudio {
       data[i] = previous;
     }
     this.noise = buffer;
+    // Fetch the short clips only after opting in. A missing file must not
+    // block the music, mute control or other effects.
+    for (const name of samples) {
+      fetch(`/sounds/${name}.mp3`)
+        .then((response) => response.arrayBuffer())
+        .then((bytes) => ctx.decodeAudioData(bytes))
+        .then((clip) => this.effects.set(name, clip))
+        .catch(() => console.warn("Could not load sound", name));
+    }
   }
 
   private note(
@@ -307,6 +327,21 @@ export class VillageAudio {
     puff.start(at, Math.random() * 0.5);
     puff.stop(at + length);
   }
+  private sample(name: Sample, at: number, level: number, rate = 1) {
+    const clip = this.effects.get(name);
+    if (!clip || !this.context || !this.master) return;
+    const source = this.context.createBufferSource();
+    const amp = this.context.createGain();
+    source.buffer = clip;
+    source.playbackRate.value = rate;
+    amp.gain.value = level;
+    source.connect(amp).connect(this.master);
+    source.start(at);
+    source.onended = () => {
+      source.disconnect();
+      amp.disconnect();
+    };
+  }
   ring(item: Item) {
     if (item === "music") {
       this.track = (this.track + 1) % tracks.length;
@@ -316,6 +351,31 @@ export class VillageAudio {
     }
     if (!this.enabled || !this.context) return;
     const at = this.context.currentTime;
+    // Landings and releases are one-shot events from the animation clock.
+    // Independent objects can land in the same frame.
+    switch (item) {
+      case "shatter":
+        return this.sample("shards", at, 0.5, 0.95 + Math.random() * 0.09);
+      case "headImpact":
+        return this.sample("powder", at, 0.49, 1.12);
+      case "bodyImpact":
+        return this.sample("powder", at, 0.64, 0.78);
+      case "release":
+        return this.sample("release", at, 0.65);
+      case "chuckle":
+        return this.sample(
+          "chuckle",
+          at + 0.22,
+          0.64,
+          0.94 + Math.random() * 0.1,
+        );
+      case "bell":
+        return this.sample("brass", at, 0.56);
+      case "fox":
+        this.sample("brush", at, 0.49, 0.86);
+        this.sample("brush", at + 0.21, 0.28, 0.68);
+        return;
+    }
     if (at - (this.lastEffect.get(item) ?? -1) < 0.085) return;
     this.lastEffect.set(item, at);
     switch (item) {

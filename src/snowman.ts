@@ -39,7 +39,11 @@ function grumble(friend: T.Group) {
   return bubble;
 }
 
-export function snowFriend(friend: T.Group, onLanded?: () => void) {
+export function snowFriend(
+  friend: T.Group,
+  play: (impact: "headImpact" | "bodyImpact") => void,
+  onLanded?: () => void,
+) {
   const { arm, outfits, head, base, torso, smile, brows } =
     snowmanModel(friend);
   const bubble = grumble(friend);
@@ -99,8 +103,11 @@ export function snowFriend(friend: T.Group, onLanded?: () => void) {
     smile.position.y = angry ? -0.043 : -0.074;
     bubble.visible = angry && collapse === Infinity;
     if (collapse === Infinity) return;
+    const before = collapse;
     collapse += dt;
     const t = collapse;
+    if (before < 0.75 && t >= 0.75) play("headImpact");
+    if (before < 0.95 && t >= 0.95) play("bodyImpact");
     // The final pose lives on this instance until a fresh visit.
     const roll = ease(t, 0.15, 1.08);
     const slump = ease(t, 0.35, 0.95);

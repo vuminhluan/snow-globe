@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { VillageAudio, tracks } from "../src/audio.ts";
 
 function player() {
@@ -19,6 +20,10 @@ function player() {
       },
       start(at) {
         event.at = at;
+        if (this.buffer?.path) {
+          event.path = this.buffer.path;
+          event.rate = this.playbackRate.value;
+        }
         starts.push(event);
       },
       stop(end) {
@@ -36,6 +41,7 @@ function player() {
       this.state = "suspended";
     },
     createBuffer: () => ({ getChannelData: () => new Float32Array(300) }),
+    decodeAudioData: async (path) => ({ path }),
     createGain: () => ({
       ...node(),
       gain: {
@@ -54,6 +60,9 @@ function player() {
       return context;
     }
   };
+  globalThis.fetch = async (path) => ({
+    arrayBuffer: async () => path,
+  });
   globalThis.window = {
     clearTimeout: () => (suspend = undefined),
     clearInterval: () => (clock = undefined),
@@ -164,4 +173,47 @@ test("paper, lid, cup and penguin sounds are distinct and short", async () => {
   assert.ok(box.some((e) => e.type === "noise") && box.some((e) => e.hz));
   assert.ok(effect("cup").every((e) => e.hz && !e.bend));
   assert.ok(effect("penguin").some((e) => e.bend));
+});
+
+test("animation cues share the mute setting and simultaneous impacts are not dropped", async () => {
+  const { audio, starts } = player();
+  const cues = [
+    "shatter",
+    "shatter",
+    "headImpact",
+    "bodyImpact",
+    "release",
+    "chuckle",
+    "bell",
+    "fox",
+  ];
+  for (const cue of cues) audio.ring(cue);
+  assert.equal(starts.length, 0);
+  await audio.setEnabled(true);
+  await new Promise(setImmediate);
+  const first = starts.length;
+  for (const cue of cues) audio.ring(cue);
+  const clips = starts.slice(first);
+  assert.deepEqual(
+    clips.map((c) => c.path),
+    [
+      "shards",
+      "shards",
+      "powder",
+      "powder",
+      "release",
+      "chuckle",
+      "brass",
+      "brush",
+      "brush",
+    ].map((name) => "/sounds/" + name + ".mp3"),
+  );
+  for (const { path } of clips)
+    assert.ok(existsSync(new URL("../public" + path, import.meta.url)), path);
+  assert.ok(clips[2].rate > clips[3].rate);
+  assert.ok(clips[5].at > clips[4].at);
+  await audio.setEnabled(false);
+  const end = starts.length;
+  for (const cue of cues) audio.ring(cue);
+  assert.equal(starts.length, end);
 });

@@ -1,3 +1,5 @@
+import { hiddenBell, lightLane } from "./lane.ts";
+import { foxByLake } from "./fox.ts";
 import { snowFriend } from "./snowman.ts";
 import { surprises } from "./surprises.ts";
 import { lakeVisitor } from "./penguin.ts";
@@ -35,6 +37,13 @@ import {
 } from "./model.ts";
 export type Item =
   | "sleigh"
+  | "shatter"
+  | "headImpact"
+  | "bodyImpact"
+  | "release"
+  | "chuckle"
+  | "bell"
+  | "fox"
   | "paper"
   | "cup"
   | "gift"
@@ -51,7 +60,7 @@ export type Interaction =
   | { kind: "card"; index: number }
   | { kind: "cafe" }
   | {
-      kind: Item;
+      kind: Item | "lantern";
       activate: () => void;
     };
 
@@ -61,8 +70,8 @@ export function makeVillage(
   updateShadows?: () => void,
 ) {
   terrain(scene);
-  const windowView = makeCafe(scene);
-  const flight = flyby(scene, () => play("sleigh"));
+  const windowView = makeCafe(scene, () => play("shatter"));
+  const flight = flyby(scene, play);
   const ticks: ((time: number, dt: number) => void)[] = [];
   const glow = glowMap();
   function interactive(o: T.Object3D, kind: Item, activate: () => void) {
@@ -263,7 +272,7 @@ export function makeVillage(
     friend.userData.hitRadius = 22;
     friend.userData.hitHeight = 0.88;
     friend.scale.setScalar(1.48);
-    ticks.push(snowFriend(friend, updateShadows));
+    ticks.push(snowFriend(friend, play, updateShadows));
   }
   const ice = group(scene, lake.x, 0.03, lake.z);
   const surface = shape(
@@ -304,6 +313,11 @@ export function makeVillage(
     }
   }
   bake(marks);
+  ticks.push(
+    hiddenBell(scene, () => play("bell")),
+    lightLane(scene, glow),
+  );
+  ticks.push(foxByLake(scene, () => play("fox")));
   ticks.push(lakeVisitor(ice, () => play("penguin")));
   let shimmer = 0;
   interactive(ice, "lake", () => (shimmer = 3));

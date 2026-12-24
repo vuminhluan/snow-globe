@@ -224,8 +224,17 @@ export function controls(
       if (rig.mode === "village") visit("cafe");
     } else {
       action.activate();
-      if (action.kind !== "sleigh" && action.kind !== "penguin")
-        play(action.kind);
+      // These effects are triggered by a successful action or animation frame.
+      switch (action.kind) {
+        case "sleigh":
+        case "penguin":
+        case "bell":
+        case "fox":
+        case "lantern":
+          return;
+        default:
+          play(action.kind);
+      }
     }
   };
   canvas.addEventListener(

@@ -12,6 +12,8 @@ import {
   houses,
   pines,
   lamps,
+  lanterns,
+  bellDrift,
   benches,
 } from "../src/layout.ts";
 
@@ -36,6 +38,8 @@ test("Painted paths leave clearance around scenery and stay on shore", () => {
     ...pines.map(([x, z, r]) => [x, z, r * 0.55 + 0.38]),
     ...friends.map(([x, z]) => [x, z, 1.06]),
     ...lamps.map(([x, z]) => [x, z, 0.94]),
+    ...lanterns.map(([x, z]) => [x, z, 1.22]),
+    [...bellDrift, 1.6],
     ...benches.map(([x, z]) => [x, z, 1.32]),
   ];
   for (const [a, b] of paths) {
@@ -144,6 +148,8 @@ test("all doorsteps lead to the closest lane without crossing scenery", () => {
   const obstacles = [
     ...benches.map(([x, z]) => [x, z, 1.2]),
     ...lamps.map(([x, z]) => [x, z, 0.44]),
+    ...lanterns.map(([x, z]) => [x, z, 0.46]),
+    [...bellDrift, 1.01],
     ...pines.map(([x, z, r]) => [x, z, r * 0.51]),
     ...shrubs,
   ];

@@ -57,6 +57,12 @@ export const cardAnchors = chooseBranches();
 export const paths: [string, string][] = [["rear", "north"]];
 export const houses: [number, number, number][] = [];
 export const lamps: Point[] = [];
+export const bellDrift: Point = [-13.55, -0.26];
+export const lanterns: Point[] = [
+  [13.21, -7.73],
+  [13.21, -4.93],
+  [13.21, -1.84],
+];
 export const benches: [number, number, number][] = [];
 export const pines: [number, number, number][] = [];
 export const friends = [
@@ -98,7 +104,7 @@ for (const s of [-1, 1]) {
     [s * 7.6, 1.8],
     [s * 2.8, -8.25],
     [s * 13.55, 6.6],
-    [s * 13.6, -6.3],
+    s === 1 ? [13.21, 0.28] : [-13.6, -6.3],
     s === 1 ? [8.4, -12.4] : [-10.9, -12.03],
     [s * 9.55, 11.32],
     [s * 4.1, 20.35],
@@ -117,7 +123,7 @@ for (const s of [-1, 1]) {
     [s * 10.5, 17.8, 2.05],
     [s * 7.9, 18.6, 1.5],
     [s * 6.25, 11.85, 1.15],
-    [s * 14.65, 0.3, 1.65],
+    s === 1 ? [14.65, 0.3, 1.65] : [-15.03, 0.86, 1.37],
     [s * 13, -12.8, 2.1],
   );
 }

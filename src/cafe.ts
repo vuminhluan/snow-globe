@@ -155,7 +155,7 @@ function cupGlaze(index: number) {
   return new T.MeshStandardMaterial({ map, roughness: 0.45 });
 }
 
-function cocoa(parent: T.Group, index: number) {
+function cocoa(parent: T.Group, index: number, shatter: () => void) {
   const y = 1.39,
     z = -1.1;
   const cup = group(parent, -0.04 + 0.64 * index, y, z);
@@ -192,8 +192,17 @@ function cocoa(parent: T.Group, index: number) {
     },
   };
   return (dt: number) => {
-    if (!cup.visible || elapsed === Infinity) return;
+    if (elapsed === Infinity) return;
     elapsed += dt;
+    // Start this clock when the cup actually vanishes, even if the visitor
+    // changes views while the sound is pending.
+    if (!cup.visible) {
+      if (elapsed >= 1) {
+        elapsed = Infinity;
+        shatter();
+      }
+      return;
+    }
     const wobble = Math.max(0, 1 - elapsed / burst);
     cup.rotation.z = Math.sin(elapsed * 30) * 0.23 * wobble;
     if (!falling) {
@@ -209,11 +218,14 @@ function cocoa(parent: T.Group, index: number) {
       y +
       0.045 * Math.sin(Math.PI * tip) -
       6.6 * Math.max(0, elapsed - 0.4) ** 2;
-    cup.visible = elapsed < 0.78;
+    if (elapsed >= 0.78) {
+      cup.visible = false;
+      elapsed = 0;
+    }
   };
 }
 
-function room(parent: T.Group) {
+function room(parent: T.Group, shatter: () => void) {
   const g = group(parent);
   block(g, 0, 0.1, -0.2, 6, 0.19, 4.13, oak);
   for (let i = -7; i <= 7; i++)
@@ -289,7 +301,7 @@ function room(parent: T.Group) {
   cyl(lamp, 0, 0.39, 0, 0.3, 0.305, 0.027, brass);
   ball(lamp, 0, 0.73, 0, 0.04, 0.05, 0.04, brass);
   bake(g);
-  const cups = [0, 1, 2].map((index) => cocoa(g, index));
+  const cups = [0, 1, 2].map((index) => cocoa(g, index, shatter));
   const light = new T.PointLight("#ffb769", 3.3, 5.6, 1.6);
   light.position.set(-1.27, 1.61, -0.48);
   g.add(light);
@@ -480,7 +492,7 @@ function entrance(home: T.Group) {
   door.userData.hitRadius = 23;
 }
 
-export function makeCafe(scene: T.Scene) {
+export function makeCafe(scene: T.Scene, shatter: () => void) {
   const home = group(scene, cafe.x, 0, cafe.z);
   home.rotation.y = cafe.yaw;
   const walls = group(home);
@@ -549,7 +561,7 @@ export function makeCafe(scene: T.Scene) {
   pane.userData.hitRadius = 26;
   entrance(home);
   storefrontGlass(home);
-  const interior = room(home);
+  const interior = room(home, shatter);
   interior.g.visible = false;
   return (inside: boolean, dt: number) => {
     pane.visible = !inside;
