@@ -124,7 +124,7 @@ for (const touch of [false, true]) {
       rig.update(1);
       rig.rotate(-1000, 2000);
       rig.update(0);
-      assert.ok(Math.abs(rig.camera.rotation.y - cafe.yaw) <= 0.36);
+      assert.ok(Math.abs(rig.camera.rotation.y - cafe.yaw) <= 0.55 + 1e-10);
       assert.ok(rig.camera.rotation.x <= 0.18);
     },
   );

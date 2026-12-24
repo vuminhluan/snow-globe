@@ -79,18 +79,29 @@
     </footer>
     <div id="curtain" aria-hidden="true"></div>
     <dialog aria-labelledby="greeting">
-      <article>
-        <button
-          class="round"
-          aria-label="Close card"
-          data-icon="close"
-        ></button>
-        <img alt="" />
-        <h2 id="greeting"></h2>
-        <p></p>
-        <strong></strong>
-        <img class="cover" alt="" />
-      </article>
+      <button
+        class="round"
+        aria-label="Close card"
+        data-icon="close"
+        autofocus
+      ></button>
+      <div class="reader">
+        <div class="spread">
+          <article>
+            <div class="page letter">
+              <h2 id="greeting"></h2>
+              <p></p>
+              <strong></strong>
+            </div>
+            <div class="leaf">
+              <img class="cover" alt="" draggable="false" />
+              <div class="page illustration">
+                <img alt="" draggable="false" />
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

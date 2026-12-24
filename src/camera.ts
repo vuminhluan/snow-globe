@@ -97,12 +97,12 @@ export class CameraRig {
     if (mode !== "inside") return;
     switch (stop) {
       case "tree":
-        this.eye.set(0, 1.62, 9.28);
-        this.look = { yaw: 0, pitch: 0.1 };
+        this.eye.set(0, 2.05, 9.28);
+        this.look = { yaw: 0, pitch: 0.02 };
         break;
       case "lake":
         this.eye.set(0, 1.56, 17.48);
-        this.look = { yaw: 0, pitch: -0.12 };
+        this.look = { yaw: 0, pitch: -0.24 };
         break;
       case "cafe":
         this.eye.set(
@@ -131,7 +131,7 @@ export class CameraRig {
       const speed = (touch ? 0.00275 : 0.00205) * (windowView ? 0.62 : 1);
       this.look.yaw += dx * speed;
       if (windowView)
-        this.look.yaw = clamp(this.look.yaw, cafe.yaw - 0.36, cafe.yaw + 0.36);
+        this.look.yaw = clamp(this.look.yaw, cafe.yaw - 0.55, cafe.yaw + 0.55);
       this.look.pitch = clamp(
         this.look.pitch + dy * speed,
         windowView ? -0.4 : -1.43,
@@ -218,11 +218,17 @@ export class CameraRig {
     if (this.inside) {
       camera.position.copy(this.eye);
       const fov = this.fixed ? 42 : this.stop === "cafe" ? 62 : 78;
-      const minWidth = this.fixed ? 37 : this.stop === "cafe" ? 43 : 39;
+      const minWidth = this.fixed
+        ? 37
+        : this.stop === "cafe"
+          ? 43
+          : this.stop === "tree"
+            ? 44
+            : 39;
       camera.fov = Math.max(
         fov,
         Math.min(
-          96,
+          this.stop === "tree" ? 100 : 96,
           2 *
             T.MathUtils.radToDeg(
               Math.atan(

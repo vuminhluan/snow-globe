@@ -1,4 +1,5 @@
 import * as T from "three";
+import { inspectSpread } from "./card-reader.ts";
 import { cardAnchors } from "./layout.ts";
 import { bake, ball, block, gold, group, line, shape } from "./model.ts";
 
@@ -43,9 +44,11 @@ const notes = [
 
 function drawing(index: number, cover: boolean) {
   const c = document.createElement("canvas");
-  c.width = 480;
-  c.height = cover ? 600 : 420;
+  const resolution = cover ? 1 : 3;
+  c.width = 480 * resolution;
+  c.height = (cover ? 600 : 420) * resolution;
   const pen = c.getContext("2d")!;
+  pen.scale(resolution, resolution);
   const cream = "#fff0cc",
     red = "#e75043",
     golden = "#f6bf58",
@@ -78,6 +81,22 @@ function drawing(index: number, cover: boolean) {
     pen.strokeRect(22, 22, 436, 556);
     pen.setLineDash([]);
     pen.translate(0, 86);
+  } else {
+    // Two translucent washes and little flecks of unpainted paper.
+    const tint = notes[index].color;
+    ellipse(236, 214, 172, 165, tint + "16", -0.35);
+    ellipse(243, 207, 161, 174, tint + "10", 0.23);
+    for (let i = 0; i < 31; i++) {
+      const a = i * 2.4,
+        r = 140 + Math.sin(i * 1.4) * 24;
+      ellipse(
+        240 + Math.sin(a) * r,
+        212 + Math.cos(a) * r,
+        2 + (i % 3),
+        2 + (i % 3),
+        "#fffdf4",
+      );
+    }
   }
   const accent = cover ? cream : notes[index].color;
   for (const [x, y] of [
@@ -93,7 +112,7 @@ function drawing(index: number, cover: boolean) {
     pen.restore();
   }
   if (index === 0) {
-    stroke("M312 194 C407 159 388 284 301 270", cream, 22);
+    stroke("M312 194 C407 159 388 284 301 270", cover ? cream : "#478a7a", 22);
     ellipse(228, 327, 126, 18, golden);
     pen.fillStyle = cover ? cream : "#478a7a";
     pen.fill(new Path2D("M127 169H331Q331 335 226 328Q127 326 127 169"));
@@ -114,7 +133,7 @@ function drawing(index: number, cover: boolean) {
     pen.fillStyle = red;
     pen.fill(new Path2D("M162 305L154 160C147 32 326 29 321 165L316 297Z"));
     ellipse(157, 221, 34, 79, red, -0.63);
-    stroke("M174 309H309", cream, 60);
+    stroke("M174 309H309", accent, 60);
     for (let i = 0; i < 6; i++) {
       pen.save();
       pen.translate(238, 178);
@@ -123,6 +142,16 @@ function drawing(index: number, cover: boolean) {
       pen.restore();
     }
     stroke("M184 259H304", golden, 9);
+    if (!cover) {
+      pen.setLineDash([3, 9]);
+      stroke("M170 309H314", cream, 6);
+      pen.setLineDash([]);
+      stroke(
+        "M324 311C361 306 392 255 369 243C344 231 334 308 399 302",
+        accent,
+        5,
+      );
+    }
   } else if (index === 3) {
     pen.fillStyle = golden;
     const star = new Path2D(
@@ -134,12 +163,31 @@ function drawing(index: number, cover: boolean) {
     pen.stroke(star);
     for (const x of [213, 267]) ellipse(x, 202, 8, 10, ink);
     stroke("M216 234Q240 256 264 234", ink, 8);
+    if (!cover) {
+      const six = new Path2D(
+        "M347 237L367 263L400 263L389 295L404 324L369 327L350 354L331 326L297 326L311 295L296 266L329 265Z",
+      );
+      pen.fillStyle = "#bd733d";
+      pen.fill(six);
+      pen.strokeStyle = cream;
+      pen.lineWidth = 6;
+      pen.stroke(six);
+      stroke(
+        "M331 294Q336 287 341 293M358 293Q363 286 368 293M343 306Q350 311 357 305",
+        ink,
+        4,
+      );
+    }
   } else if (index === 4) {
     stroke("M198 114Q240 22 282 114", golden, 12);
     pen.fillStyle = golden;
     pen.fill(new Path2D("M160 162H320L296 306H184Z"));
     stroke("M240 163V302M148 159L240 97L332 159ZM165 308H315", accent, 18);
     ellipse(240, 246, 28, 44, cream);
+    if (!cover) {
+      stroke("M107 328Q226 321 368 326M141 350L189 351M326 342H365", accent, 4);
+      stroke("M211 337L272 338M224 349L267 350M232 363H257", golden, 6);
+    }
   } else if (index === 5) {
     ellipse(240, 302, 36, 36, red);
     pen.fillStyle = golden;
@@ -150,6 +198,12 @@ function drawing(index: number, cover: boolean) {
     ellipse(201, 93, 50, 25, red, 0.4);
     ellipse(279, 93, 50, 25, red, -0.4);
     ellipse(240, 106, 23, 22, "#b63336");
+    if (!cover)
+      stroke(
+        "M110 204L80 194M112 232L75 244M364 201L395 187M368 232L402 238",
+        accent,
+        7,
+      );
   } else {
     stroke("M79 329 Q264 350 388 289M167 322L214 274M241 321L264 281", ink, 10);
     ellipse(331, 236, 94, 26, ink, -0.46);
@@ -160,6 +214,13 @@ function drawing(index: number, cover: boolean) {
     ellipse(149, 145, 10, 10, cream);
     stroke("M121 170L87 184L123 185", golden, 10);
     ellipse(357, 316, 33, 12, "#418966", 0.4);
+    if (!cover) {
+      ellipse(314, 294, 25, 9, "#307662", 0.66);
+      ellipse(347, 281, 21, 9, "#439466", -0.91);
+      for (const x of [321, 339, 332])
+        ellipse(x, x === 332 ? 313 : 301, 9, 9, red);
+      ellipse(152, 144, 3, 3, "white");
+    }
   }
   return c;
 }
@@ -222,25 +283,35 @@ export function hangingCards(scene: T.Scene) {
     });
   };
 }
-export function showNote(index: number, close: () => void) {
+export function showNote(index: number, paper: () => void, close: () => void) {
   const dialog = document.querySelector("dialog")!;
   const note = notes[index];
-  dialog.lang = "en";
   dialog.querySelector<HTMLImageElement>(".cover")!.src = drawing(
     index,
     true,
   ).toDataURL();
+  dialog.querySelector<HTMLImageElement>(".illustration img")!.src = drawing(
+    index,
+    false,
+  ).toDataURL();
   dialog.style.setProperty("--ink", note.color);
-  dialog.querySelector("img")!.src = drawing(index, false).toDataURL();
   dialog.querySelector("h2")!.textContent = note.greeting;
   dialog.querySelector("p")!.textContent = note.text;
   dialog.querySelector("strong")!.textContent = note.sign;
-  const button = dialog.querySelector("button")!;
-  button.ariaLabel = "Close card";
-  button.onclick = () => dialog.close();
-  dialog.onclick = (e) => {
-    if (e.target === dialog) dialog.close();
+  dialog.querySelector("button")!.onclick = () => dialog.close();
+  const leaf = dialog.querySelector<HTMLElement>(".leaf")!;
+  leaf.onanimationstart = () => {
+    if (dialog.open) paper();
   };
-  dialog.onclose = close;
   dialog.showModal();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) paper();
+  const dispose = inspectSpread(
+    dialog.querySelector<HTMLElement>(".reader")!,
+    dialog.querySelector<HTMLElement>(".spread")!,
+  );
+  dialog.onclose = () => {
+    leaf.onanimationstart = null;
+    dispose();
+    close();
+  };
 }

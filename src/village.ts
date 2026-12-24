@@ -1,5 +1,6 @@
 import { snowFriend } from "./snowman.ts";
-import { surprises, lakeVisitor } from "./surprises.ts";
+import { surprises } from "./surprises.ts";
+import { lakeVisitor } from "./penguin.ts";
 import { flyby, snowyPine } from "./winter.ts";
 import { makeCafe } from "./cafe.ts";
 import { hangingCards } from "./cards.ts";
@@ -54,7 +55,11 @@ export type Interaction =
       activate: () => void;
     };
 
-export function makeVillage(scene: T.Scene, play: (item: Item) => void) {
+export function makeVillage(
+  scene: T.Scene,
+  play: (item: Item) => void,
+  updateShadows?: () => void,
+) {
   terrain(scene);
   const windowView = makeCafe(scene);
   const flight = flyby(scene, () => play("sleigh"));
@@ -258,7 +263,7 @@ export function makeVillage(scene: T.Scene, play: (item: Item) => void) {
     friend.userData.hitRadius = 22;
     friend.userData.hitHeight = 0.88;
     friend.scale.setScalar(1.48);
-    ticks.push(snowFriend(friend));
+    ticks.push(snowFriend(friend, updateShadows));
   }
   const ice = group(scene, lake.x, 0.03, lake.z);
   const surface = shape(

@@ -33,7 +33,9 @@ export class GlobeWorld {
     play: (item: Item) => void,
     private change: (mode: Mode, busy: boolean) => void,
   ) {
-    this.village = makeVillage(this.scene, play);
+    this.village = makeVillage(this.scene, play, () => {
+      this.renderer.shadowMap.needsUpdate = true;
+    });
     this.detail = detailLevels(this.scene);
     this.renderer = new T.WebGLRenderer({
       canvas,
@@ -78,11 +80,14 @@ export class GlobeWorld {
       (stop) => this.go("inside", stop),
       (index) => {
         this.rig.locked = true;
-        play("paper");
-        showNote(index, () => {
-          this.rig.locked = false;
-          canvas.focus();
-        });
+        showNote(
+          index,
+          () => play("paper"),
+          () => {
+            this.rig.locked = false;
+            canvas.focus();
+          },
+        );
       },
     );
     new ResizeObserver(() => this.resize()).observe(canvas);

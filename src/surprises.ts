@@ -3,7 +3,6 @@ import {
   ball,
   bake,
   block,
-  cyl,
   glowMap,
   gold,
   group,
@@ -11,13 +10,16 @@ import {
   shape,
   snow,
   starShape,
-  TAU,
 } from "./model.ts";
 
 const { smoothstep: ease } = T.MathUtils;
+function pulse(t: number, start: number, end: number) {
+  return t >= end ? 0 : Math.sin(Math.PI * ease(t, start, end));
+}
 
 function parcel(
   parent: T.Object3D,
+  name: string,
   x: number,
   z: number,
   size: number,
@@ -25,17 +27,45 @@ function parcel(
   ribbon: string,
 ) {
   const box = group(parent, x, 0, z);
+  box.name = "gift-" + name;
   box.scale.setScalar(size);
   const base = group(box);
-  block(base, 0, 0.39, 0, 1, 0.78, 1, wrap, 0.07);
-  block(base, 0, 0.39, 0, 0.16, 0.78, 1.01, ribbon);
-  block(base, 0, 0.39, 0, 1.01, 0.78, 0.16, ribbon);
-  block(base, 0, 0.78, 0, 0.91, 0.02, 0.91, "#5d3231");
+  base.name = box.name + "-base";
+  const lid = group(box, 0, 0.68);
+  lid.name = box.name + "-lid";
+
+  // Shallow trays made of four folded walls each. Keep the ribbons on the
+  // outside so the lining is uninterrupted when looking down into a box.
+  block(base, 0, 0.038, 0, 1, 0.076, 1, wrap);
+  block(base, 0, 0.088, 0, 0.91, 0.028, 0.91, "#cfab83");
+  for (let i = 0; i < 4; i++) {
+    const wall = group(base);
+    const lip = group(lid);
+    wall.rotation.y = lip.rotation.y = (i * Math.PI) / 2;
+    const span = i % 2 ? 0.91 : 1;
+    block(wall, 0, 0.41, 0.476, span, 0.74, 0.048, wrap);
+    block(wall, 0, 0.395, 0.497, 0.16, 0.75, 0.018, ribbon);
+    // The lining turns over at the rim, with a deeper tone in the corners.
+    block(
+      wall,
+      0,
+      0.43,
+      0.449,
+      0.902,
+      0.68,
+      0.016,
+      i % 2 ? "#916046" : "#ad7955",
+    );
+    block(wall, 0, 0.734, 0.438, 0.899, 0.073, 0.021, "#ffdfa7");
+    block(lip, 0, 0.073, 0.536, span + 0.11, 0.146, 0.04, wrap);
+    block(lip, 0, 0.08, 0.553, 0.16, 0.16, 0.02, ribbon);
+  }
   bake(base);
-  const lid = group(box, 0, 0.78, -0.52);
-  block(lid, 0, 0.1, 0.52, 1.08, 0.2, 1.06, wrap, 0.05);
-  block(lid, 0, 0.1, 0.52, 1.09, 0.21, 0.16, ribbon);
-  block(lid, 0, 0.1, 0.52, 0.16, 0.21, 1.07, ribbon);
+
+  block(lid, 0, 0.164, 0, 1.11, 0.078, 1.11, wrap);
+  block(lid, 0, 0.118, 0, 1.018, 0.02, 1.018, "#ffe0a8");
+  block(lid, 0, 0.198, 0, 1.12, 0.022, 0.16, ribbon);
+  block(lid, 0, 0.201, 0, 0.16, 0.022, 1.12, ribbon);
   for (const side of [-1, 1]) {
     const bow = shape(
       lid,
@@ -43,14 +73,18 @@ function parcel(
       ribbon,
       side * 0.155,
       0.31,
-      0.52,
+      0,
     );
     bow.scale.y = 0.56;
     bow.rotation.z = side * 0.43;
   }
-  ball(lid, 0, 0.27, 0.52, 0.085, 0.092, 0.092, ribbon);
+  ball(lid, 0, 0.27, 0, 0.085, 0.092, 0.092, ribbon);
   bake(lid);
-  const toy = group(box, 0, 0.79);
+  // The village bakes its shadows at load. Avoid leaving a lid-shaped shadow
+  // across the open tray after the lid moves away.
+  lid.children[0].castShadow = false;
+  const toy = group(box);
+  toy.name = box.name + "-toy";
   toy.visible = false;
   return { box, lid, toy };
 }
@@ -88,12 +122,18 @@ function biscuit(toy: T.Group) {
 }
 
 export function surprises(scene: T.Scene) {
+  // Extend the snowy patch just over the front edge of the tree skirt.
+  const drift = group(scene);
+  ball(drift, 0, -0.048, 4.19, 2.5, 0.085, 1.16, snow);
+  for (const side of [-1, 1])
+    ball(drift, side * 1.51, -0.037, 4.15, 0.88, 0.077, 0.97, snow);
+  bake(drift);
   const row = [
-    parcel(scene, -1.47, 3.3, 0.7, "#307769", "#ffe5ae"),
-    parcel(scene, -0.63, 3.59, 0.57, "#bd4246", gold),
-    parcel(scene, 0, 3.61, 0.57, "#e5af53", red),
-    parcel(scene, 0.63, 3.59, 0.57, "#468494", "#ffe8bd"),
-    parcel(scene, 1.47, 3.3, 0.7, "#ad3650", "#f8c65f"),
+    parcel(scene, "star", -1.47, 3.3, 0.7, "#307769", "#ffe5ae"),
+    parcel(scene, "first", -0.7, 3.59, 0.57, "#bd4246", gold),
+    parcel(scene, "second", 0, 3.61, 0.57, "#e5af53", red),
+    parcel(scene, "bird", 0.7, 3.59, 0.57, "#468494", "#ffe8bd"),
+    parcel(scene, "gingerbread", 1.47, 3.3, 0.7, "#ad3650", "#f8c65f"),
   ];
   const [star, first, second, last, cookie] = row;
   const paper = new T.MeshStandardMaterial({
@@ -131,18 +171,42 @@ export function surprises(scene: T.Scene) {
     box.userData.action = {
       kind: "gift",
       activate() {
-        if (timer.t === Infinity) timer.t = 0;
+        if (box.userData.inactive) return;
+        box.userData.inactive = true;
+        timer.t = 0;
       },
     };
     return timer;
   });
-  function open(item: typeof star, t: number, angle: number) {
-    const amount = ease(t, 0, 0.45) * (1 - ease(t, 3.37, 3.85));
-    item.lid.rotation.x = -amount * angle;
-    const lift = ease(t, 0.16, 0.67) * (1 - ease(t, 3.1, 3.6));
-    item.toy.visible = lift > 0;
-    item.toy.scale.setScalar(lift);
-    return lift;
+  // Detach each lid vertically before carrying it over the front rim.
+  // Landing points in world space keep all three flight paths separate.
+  function open(
+    item: typeof star,
+    t: number,
+    x: number,
+    z: number,
+    yaw: number,
+  ) {
+    const { box, lid, toy } = item;
+    const slide = ease(t, 0.24, 0.78);
+    const across = item === last ? ease(t, 0.24, 0.54) : ease(t, 0.6, 0.94);
+    const lift = ease(t, 0, 0.33);
+    const drop = ease(t, 0.7, 1.12);
+    const hop = pulse(t, 1.12, 1.33);
+    const tilt = pulse(t, 0.26, 0.98);
+    const size = box.scale.x;
+    const height = 0.68 + (item === last ? 1.03 : 0.8) * lift;
+    lid.position.set(
+      (across * (x - box.position.x)) / size,
+      T.MathUtils.lerp(height, 0.01 / size, drop) + 0.062 * hop,
+      (slide * (z - box.position.z)) / size,
+    );
+    lid.rotation.set(-0.81 * tilt, yaw * across, yaw * tilt * 0.38);
+    const amount = ease(t, 0.6, 1.04) * (1 - ease(t, 3.1, 3.64));
+    toy.visible = amount > 0;
+    toy.scale.setScalar(amount);
+    toy.position.y = 0.24 + amount * 0.55;
+    return amount;
   }
   return (_: number, dt: number) => {
     for (const timer of clocks) timer.t += dt;
@@ -151,151 +215,32 @@ export function surprises(scene: T.Scene) {
       c = clocks[2].t;
     if (a !== Infinity) {
       if (a >= 4) clocks[0].t = Infinity;
-      const v = open(star, a, 1.87);
-      star.toy.scale.x = v * (0.04 + 0.96 * ease(a, 0.44, 1.17));
+      const v = open(star, a, -1.14, 4.47, 0.15);
+      star.toy.scale.x = v * (0.04 + 0.96 * ease(a, 0.88, 1.54));
       star.toy.rotation.y = 0.25 * Math.sin(a * 4);
       glow.material.opacity = v * 0.8;
       paper.emissiveIntensity = v * (1.35 + 0.4 * Math.sin(a * 5));
     }
     if (b !== Infinity) {
       if (b >= 4.65) clocks[1].t = Infinity;
-      for (const [i, { box }] of [first, second, last].entries()) {
+      for (const [i, { box }] of [first, second].entries()) {
         const t = b - 0.31 * i;
-        const nudge = ease(t, 0.08, 0.32) * (1 - ease(t, 0.32, 0.64));
-        box.rotation.z =
-          0.1 * Math.sin(ease(t, 0, 0.34) * Math.PI * 2) - 0.16 * nudge;
+        const nudge = ease(t, 0.11, 0.31) * (1 - ease(t, 0.31, 0.5));
+        box.rotation.z = 0.043 * pulse(t, 0, 0.23) - 0.105 * nudge;
+        box.position.y = box.scale.x * 0.5 * Math.abs(Math.sin(box.rotation.z));
       }
-      open(last, b - 0.62, 1.13);
+      open(last, b - 0.62, -0.01, 4.62, -0.19);
       bird.rotation.y = 0.32 * Math.sin(b * 6);
     }
     if (c !== Infinity) {
       if (c >= 4) clocks[2].t = Infinity;
-      const rise = open(cookie, c, 1.94);
+      const rise = open(cookie, c, 1.14, 4.47, -0.12);
       const dance = rise * (1 - ease(c, 2, 2.42));
       cookie.toy.rotation.z = 0.31 * Math.sin(c * 11) * dance;
-      cookie.toy.position.y =
-        0.79 + (0.12 + 0.23 * Math.abs(Math.sin(c * 11))) * dance;
+      cookie.toy.position.y +=
+        (0.12 + 0.23 * Math.abs(Math.sin(c * 11))) * dance;
       cookie.toy.rotation.x =
         0.98 * ease(c, 2.33, 2.67) * (1 - ease(c, 2.71, 3.11));
     }
-  };
-}
-
-export function lakeVisitor(ice: T.Group, call: () => void) {
-  const pool = group(ice, 0.46, 0.021, -0.31);
-  cyl(pool, 0, 0, 0, 0.68, 0.68, 0.018, "#234b69", 48);
-  shape(pool, new T.TorusGeometry(0.68, 0.046, 6, 48), "#d5f6ff").rotation.x =
-    Math.PI / 2;
-  bake(pool);
-  const rings = [0, 1].map(() => {
-    const ring = shape(
-      pool,
-      new T.RingGeometry(0.94, 1, 48),
-      new T.MeshBasicMaterial({
-        color: "#d4faff",
-        transparent: true,
-        depthWrite: false,
-      }),
-      0,
-      0.02,
-      0,
-    );
-    ring.rotation.x = -Math.PI / 2;
-    return ring;
-  });
-  const splash = Array.from({ length: 9 }, () =>
-    ball(pool, 0, 0, 0, 0.04, 0.07, 0.04, "#b4edff"),
-  );
-  const bird = group(pool);
-  const body = group(bird);
-  const ink = "#20334d",
-    orange = "#ff963c";
-  ball(body, 0, 0.48, 0, 0.342, 0.437, 0.313, ink);
-  ball(body, 0, 0.804, 0, 0.311, 0.292, 0.298, ink);
-  ball(body, 0, 0.439, 0.119, 0.277, 0.358, 0.222, snow);
-  for (const s of [-1, 1]) {
-    ball(body, s * 0.104, 0.79, 0.215, 0.158, 0.172, 0.093, snow);
-    ball(body, s * 0.112, 0.818, 0.305, 0.032, 0.046, 0.023, "#152033");
-    ball(body, s * 0.104, 0.835, 0.326, 0.009, 0.012, 0.009, snow);
-    ball(body, s * 0.162, 0.068, 0.09, 0.155, 0.067, 0.203, orange);
-    ball(body, s * 0.187, 0.754, 0.286, 0.046, 0.02, 0.013, "#ffa69c");
-  }
-  ball(body, 0, 0.744, 0.32, 0.088, 0.046, 0.084, orange);
-  cyl(body, 0, 0.618, 0, 0.31, 0.348, 0.101, red, 24);
-  block(body, 0.151, 0.5, 0.322, 0.115, 0.271, 0.052, red).rotation.z = 0.21;
-  bake(body);
-  const flippers = [-1, 1].map((s) => {
-    const wing = group(bird, s * 0.287, 0.571, 0);
-    ball(wing, s * 0.044, -0.189, 0, 0.083, 0.26, 0.126, ink);
-    return wing;
-  });
-  const scowl = group(bird);
-  for (const s of [-1, 1])
-    block(scowl, s * 0.109, 0.863, 0.324, 0.157, 0.034, 0.026, ink).rotation.z =
-      s * 0.44;
-  let t = -3,
-    startled = false,
-    dive = Infinity;
-  bird.visible = false;
-  bird.userData.hitHeight = 0.57;
-  bird.userData.hitRadius = 29;
-  bird.userData.action = {
-    kind: "penguin",
-    activate() {
-      if (t < 1 || dive !== Infinity) return;
-      if (!startled) {
-        startled = true;
-        t = 3;
-        call();
-      } else dive = 0;
-    },
-  };
-  return (_: number, dt: number) => {
-    t += dt;
-    if (t >= 15 && dive === Infinity) dive = 0.45;
-    if (dive !== Infinity) dive += dt;
-    if (dive > 2.56 && dive !== Infinity) {
-      t = -8 - Math.random() * 9;
-      startled = false;
-      dive = Infinity;
-    }
-    const diving = dive !== Infinity;
-    const phase = diving ? dive : 0;
-    const hop = ease(t, 1, 1.8) * (1 - ease(phase, 0.49, 1.18));
-    const submerged = 1 - ease(t, 0.3, 1) + ease(phase, 1, 1.36);
-    bird.visible = t > 0.3 && submerged < 1;
-    bird.position.set(
-      -0.92 * hop,
-      -1.14 * submerged + 0.435 * Math.sin(hop * Math.PI),
-      0.52 * hop,
-    );
-    bird.rotation.y = 0.14 + 0.21 * Math.sin(2.6 * t);
-    bird.rotation.x = diving
-      ? -Math.PI * ease(dive, 0.48, 1.25)
-      : 0.065 * Math.sin(t * 3);
-    scowl.visible = diving && startled;
-    flippers.forEach((wing, i) => {
-      const flap = startled && t < 4.52 ? 0.92 + 0.68 * Math.sin(t * 29) : 0.13;
-      wing.rotation.z = (i ? 1 : -1) * (flap + 0.53 * Math.sin(hop * Math.PI));
-    });
-    rings.forEach((r, i) => {
-      const u = ((diving ? dive - 0.93 : t) - 0.34 * i) / 1.45;
-      r.visible = u > 0 && u < 1;
-      if (!r.visible) return;
-      r.scale.setScalar(0.27 + u * 0.92);
-      (r.material as T.MeshBasicMaterial).opacity = 0.9 * (1 - u);
-    });
-    splash.forEach((drop, i) => {
-      const u = (dive - 1.04) / 0.68;
-      drop.visible = u > 0 && u < 1;
-      if (!drop.visible) return;
-      const a = (i * TAU) / splash.length,
-        r = 0.28 + 0.57 * u;
-      drop.position.set(
-        r * Math.sin(a),
-        u * (1 - u) * (1.42 + (i % 3)),
-        r * Math.cos(a),
-      );
-    });
   };
 }

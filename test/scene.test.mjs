@@ -4,6 +4,7 @@ import * as T from "three";
 import { CameraRig } from "../src/camera.ts";
 import { controls } from "../src/controls.ts";
 import { makeVillage } from "../src/village.ts";
+import { surprises } from "../src/surprises.ts";
 import { cardAnchors } from "../src/layout.ts";
 import { detailLevels } from "../src/model.ts";
 import { VillageAudio } from "../src/audio.ts";
@@ -33,6 +34,7 @@ function setup(width, height, touch) {
   const rig = new CameraRig(touch);
   rig.camera.aspect = width / height;
   const canvas = {
+    style: {},
     clientWidth: width,
     clientHeight: height,
     addEventListener(name, fn) {
@@ -137,15 +139,34 @@ for (const [w, h, touch] of [
       assert.equal(tap(byKind("card")[0]), "note0");
     },
   );
-  test(w + "×" + h + " finds the café window and music box", () => {
-    const { rig, tap, frame } = setup(w, h, touch);
-    assert.equal(tap(byKind("cafe")[0]), "cafe");
-    rig.go("inside", "cafe");
-    frame();
-    assert.equal(tap(byKind("music")[0]), "music");
-  });
+  test(
+    w +
+      "×" +
+      h +
+      " selects the café window, entrance, music box and all three cups",
+    () => {
+      const { rig, tap, frame } = setup(w, h, touch);
+      const [pane, entrance] = byKind("cafe");
+      assert.equal(tap(pane), "cafe");
+      assert.equal(tap(entrance), "cafe");
+      assert.equal(tap(entrance, [-0.35, -0.27, 0.23]), "cafe");
+      rig.go("inside", "cafe");
+      frame();
+      assert.equal(tap(byKind("music")[0]), "music");
+      const cups = byKind("cup");
+      assert.equal(cups.length, 3);
+      for (const cup of cups) {
+        assert.equal(tap(cup, [0, 0, 0], touch ? 14 : 0), "cup");
+        model.update(0, 0.08, false, true);
+        for (const testCup of cups)
+          assert.equal(testCup.rotation.z !== 0, testCup === cup);
+        model.update(0, 0.6, false, true);
+        frame();
+      }
+    },
+  );
   test(w + "×" + h + " can reach each surprise beneath the tree", () => {
-    const { rig, frame, tap, project } = setup(w, h, touch);
+    const { rig, frame, canvas, project } = setup(w, h, touch);
     rig.go("inside", "tree");
     frame();
     assert.equal(byKind("gift").length, 3);
@@ -153,7 +174,8 @@ for (const [w, h, touch] of [
       const center = [0, 0.51, 0];
       const { clientX, clientY } = project(target, center);
       assert.ok(clientX >= 18 && clientX < w - 18 && clientY < h - 60);
-      assert.equal(tap(target, center), "gift");
+      canvas.onpointermove(project(target, center));
+      assert.equal(canvas.style.cursor, "pointer");
     }
   });
   test(
@@ -255,11 +277,11 @@ test("held mouse ignores wheel, release zooms and two fingers pinch in both over
   }
 });
 
-test("both cups wobble independently, dropped cups stay gone until a fresh visit", () => {
+test("three independent cups and fallen objects reset only on a fresh visit", () => {
   const { tap, rig, frame } = setup(390, 844, true);
   rig.go("inside", "cafe");
   frame();
-  const [left, right] = byKind("cup");
+  const [left, middle, right] = byKind("cup");
   for (const cup of [left, right, left, left]) {
     assert.equal(tap(cup, [0, 0, 0], 15), "cup");
     model.update(0, 0.08, false, true);
@@ -272,6 +294,7 @@ test("both cups wobble independently, dropped cups stay gone until a fresh visit
   rig.go("inside", "cafe");
   frame();
   assert.equal(left.visible, false);
+  assert.equal(middle.visible, true);
   assert.equal(right.visible, true);
   assert.equal(tap(right), "cup");
   const fresh = new T.Scene();
@@ -280,11 +303,11 @@ test("both cups wobble independently, dropped cups stay gone until a fresh visit
   fresh.traverse((o) => {
     if (o.userData.action?.kind === "cup" && o.visible) count++;
   });
-  assert.equal(count, 2);
+  assert.equal(count, 3);
 });
 
-test("snowman burst after rotation slides the head, drops the hat last and restores yaw", () => {
-  const { tap, frame } = setup(390, 844, true);
+test("snowman drops its hat last and stops reacting and turning once it falls", () => {
+  const { tap, frame, rig } = setup(390, 844, true);
   const friend = byKind("snowman")[1];
   const hit = [0, 0.88, 0];
   for (let i = 0; i < 5; i++) tap(friend, hit, 0, 14);
@@ -296,6 +319,10 @@ test("snowman burst after rotation slides the head, drops the hat last and resto
   frame();
   assert.equal(bubble.visible, true);
   for (let i = 0; i < 2; i++) assert.equal(tap(friend, hit), "snowman");
+  assert.equal(bubble.visible, false);
+  assert.equal(tap(friend, hit), undefined);
+  tap(friend, hit, 0, 30);
+  assert.equal(friend.rotation.y, yaw);
   const head = friend.children.find((o) => o.position.y === 1.28);
   const cap = friend.children.find((o) => o.position.y === 1.5 && o.visible);
   model.update(0, 0.77, false, false);
@@ -303,53 +330,187 @@ test("snowman burst after rotation slides the head, drops the hat last and resto
   assert.equal(cap.position.y, 1.5);
   model.update(0, 0.86, false, false);
   assert.ok(cap.position.y < 0.3);
-  model.update(0, 2, false, false);
-  assert.equal(head.position.y, 1.28);
-  assert.equal(cap.position.y, 1.5);
+  const landed = friend.children.map((o) => o.position.clone());
+  rig.go("inside", "tree");
+  frame();
+  model.update(0, 30, false, false);
+  rig.go("village");
+  frame();
+  assert.equal(tap(head), undefined);
+  tap(head, [0, 0, 0], 0, 40);
+  assert.deepEqual(
+    friend.children.map((o) => o.position),
+    landed,
+  );
   assert.equal(friend.rotation.y, yaw);
+  assert.equal(bubble.visible, false);
 });
 
-test("a single shore penguin is reachable, calls once and dives", () => {
+for (const [w, h, touch] of [
+  [1280, 800, false],
+  [320, 884, true],
+  [844, 390, true],
+]) {
+  test(
+    w +
+      "×" +
+      h +
+      " sees both holes, startles the penguin and sends it along the curved route",
+    () => {
+      const { tap, rig, frame, project } = setup(w, h, touch);
+      rig.go("inside", "lake");
+      frame();
+      const [bird] = byKind("penguin");
+      const openings = bird.parent.children.filter(
+        (o) => o.name === "Ice opening",
+      );
+      assert.equal(openings.length, 2);
+      const [near, far] = openings;
+      for (const hole of openings) {
+        for (const edge of [-0.6, 0.6]) project(hole, [edge, 0, 0]);
+      }
+      let t = 0;
+      const tick = (dt = 0.05) => {
+        t += dt;
+        model.update(t, dt, false, false);
+      };
+      for (let i = 0; i < 500 && bird.visible; i++) tick();
+      for (let i = 0; i < 420 && !bird.visible; i++) tick();
+      assert.ok(bird.visible);
+      assert.equal(bird.position.x, near.position.x);
+      assert.equal(bird.position.z, near.position.z);
+      for (let i = 0; i < 40; i++) tick();
+      frame();
+      sounds.length = 0;
+      tap(bird, [0, 0.57, 0], touch ? 14 : 0);
+      tick(0.14);
+      frame();
+      assert.deepEqual(
+        sounds.filter((s) => s === "penguin"),
+        ["penguin"],
+      );
+      tap(bird, [0, 0.57, 0]);
+      let left = 0;
+      for (let i = 0; i < 65; i++) {
+        tick();
+        if (bird.visible) {
+          project(bird, [0, 0.6, 0]);
+          left = Math.min(left, bird.position.x);
+        }
+      }
+      assert.deepEqual(
+        sounds.filter((s) => s === "penguin"),
+        ["penguin"],
+      );
+      assert.ok(left < -0.8);
+      assert.equal(bird.visible, false);
+      assert.equal(bird.position.x, far.position.x);
+      assert.equal(bird.position.z, far.position.z);
+      assert.ok(far.children.some((o) => o.visible && o.material?.transparent));
+    },
+  );
+}
+
+test("an undisturbed penguin pauses, slides slowly and dives at the far opening", () => {
   const [bird] = byKind("penguin");
-  assert.equal(byKind("penguin").length, 1);
-  for (let i = 0; i < 200 && bird.visible; i++)
-    model.update(0, 0.1, false, false);
-  for (let i = 0; i < 360 && !bird.visible; i++)
-    model.update(0, 0.1, false, false);
-  model.update(0, 1.7, false, false);
-  assert.ok(bird.visible);
-  sounds.length = 0;
-  for (const [w, h, m] of [
-    [1280, 800, false],
-    [390, 844, true],
-  ]) {
-    const { tap, rig, frame } = setup(w, h, m);
-    rig.go("inside", "lake");
-    frame();
-    tap(bird, [0, 0.57, 0], m ? 14 : 0);
-    assert.deepEqual(sounds, ["penguin"]);
-  }
-  model.update(0, 1.5, false, false);
+  const far = bird.parent.children.filter((o) => o.name === "Ice opening")[1];
+  let t = 0;
+  const advance = (seconds) => {
+    for (let i = 0; i < seconds * 20; i++) {
+      t += 0.05;
+      model.update(t, 0.05, false, false);
+    }
+  };
+  for (let i = 0; i < 420 && !bird.visible; i++) advance(0.05);
+  advance(2);
+  const start = bird.position.clone();
+  advance(9);
+  assert.ok(start.distanceTo(bird.position) < 0.001);
+  advance(4);
+  assert.ok(
+    bird.visible &&
+      bird.position.z < start.z - 0.3 &&
+      bird.position.z > far.position.z,
+  );
+  advance(3.5);
   assert.equal(bird.visible, false);
+  assert.equal(bird.position.z, far.position.z);
 });
 
-test("the wooden bird, star and dancing biscuit rise and tuck back into the boxes", () => {
+test("all three gift reveals finish in separate open boxes and stay open across views", () => {
+  const { tap, rig, frame } = setup(390, 844, true);
+  rig.go("inside", "tree");
+  frame();
   const [star, first, cookie] = byKind("gift");
-  const last = scene.children[scene.children.indexOf(first) + 2];
-  for (const box of [star, first, cookie]) box.userData.action.activate();
+  const last = scene.getObjectByName("gift-bird");
+  const second = scene.getObjectByName("gift-second");
+  const center = [0, 0.51, 0];
+  for (const box of [cookie, first, star]) {
+    assert.equal(tap(box, center), "gift");
+    assert.equal(tap(box, center), undefined);
+  }
   model.update(0, 0.31, false, false);
   assert.ok(first.rotation.z < -0.1);
-  assert.equal(last.children[2].visible, false);
-  model.update(0, 1.2, false, false);
-  for (const box of [star, last, cookie]) {
-    assert.equal(box.children[2].visible, true);
-    assert.ok(box.children[1].rotation.x < -1);
+  assert.ok(star.getObjectByName("gift-star-lid").position.y > 1.1);
+  assert.equal(last.getObjectByName("gift-bird-toy").visible, false);
+  model.update(0, 0.31, false, false);
+  assert.ok(second.rotation.z < -0.1);
+  model.update(0, 1.45, false, false);
+  const boxes = [star, last, cookie];
+  const lids = boxes.map((box) => box.getObjectByName(box.name + "-lid"));
+  const toys = boxes.map((box) => box.getObjectByName(box.name + "-toy"));
+  assert.ok(toys.every((o) => o.visible));
+  rig.go("village");
+  frame();
+  model.update(0, 5, false, false);
+  rig.go("inside", "tree");
+  frame();
+  assert.ok(toys.every((o) => !o.visible));
+  const bounds = lids.map((lid) => new T.Box3().setFromObject(lid));
+  for (const [i, b] of bounds.entries()) {
+    assert.ok(b.min.y >= 0 && b.min.y < 0.06);
+    for (const other of bounds.slice(i + 1)) assert.ok(!b.intersectsBox(other));
+    for (const box of [...boxes, first, second]) {
+      const base = box.getObjectByName(box.name + "-base");
+      assert.ok(!b.intersectsBox(new T.Box3().setFromObject(base)));
+    }
+    // Looking straight down through the center hits the paper floor, not a solid top.
+    const origin = boxes[i].position.clone();
+    origin.y = 2;
+    const ray = new T.Raycaster(origin, new T.Vector3(0, -1, 0));
+    const [hit] = ray.intersectObject(
+      boxes[i].getObjectByName(boxes[i].name + "-base"),
+    );
+    assert.ok(hit.point.y > 0 && hit.point.y < 0.1);
   }
-  model.update(0, 3.15, false, false);
-  for (const box of [star, last, cookie]) {
-    assert.equal(box.children[2].visible, false);
-    assert.equal(Math.abs(box.children[1].rotation.x), 0);
-  }
+  for (const box of [star, first, cookie])
+    assert.equal(tap(box, center), undefined);
+});
+
+test("fresh gift sets can be opened in any order exactly once", () => {
+  for (const a of [0, 1, 2])
+    for (const b of [0, 1, 2]) {
+      if (a === b) continue;
+      const fresh = new T.Scene();
+      const tick = surprises(fresh);
+      const triggers = ["star", "first", "gingerbread"].map((n) =>
+        fresh.getObjectByName("gift-" + n),
+      );
+      for (const i of [a, b, 3 - a - b]) {
+        const box = triggers[i];
+        const lid = fresh.getObjectByName(
+          "gift-" + ["star", "bird", "gingerbread"][i] + "-lid",
+        );
+        assert.equal(lid.position.z, 0);
+        box.userData.action.activate();
+        tick(0, 5);
+        assert.ok(lid.position.z > 1);
+        const landed = lid.position.clone();
+        box.userData.action.activate();
+        tick(0, 0.4);
+        assert.deepEqual(lid.position, landed);
+      }
+    }
 });
 
 test("smoke shares one batch and an extra puff only affects the tapped chimney", () => {

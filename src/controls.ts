@@ -90,6 +90,7 @@ export function controls(
     const x = (2 * (e.clientX - rect.left)) / rect.width - 1,
       y = 1 - (2 * (e.clientY - rect.top)) / rect.height;
     const hit = cast(x, y);
+    if (hit?.userData.inactive) return;
     if (rig.fixed && hit?.userData.action.kind !== "card") return;
     const underTree = rig.inside && rig.stop === "tree";
     if (!underTree && hit?.userData.action.kind === "gift") return;
@@ -109,6 +110,7 @@ export function controls(
     let best = Infinity;
     for (const target of targets) {
       if (
+        target.userData.inactive ||
         !visible(target) ||
         (!underTree && target.userData.action.kind === "gift")
       )
@@ -188,7 +190,10 @@ export function controls(
       rig.scale(Math.log(before / after));
       rig.pan(dx / 2, dy / 2, canvas.clientHeight);
     } else if (pan) rig.pan(dx, dy, canvas.clientHeight);
-    else if (subject?.userData.action.kind === "snowman")
+    else if (
+      subject?.userData.action.kind === "snowman" &&
+      !subject.userData.inactive
+    )
       subject.rotation.y += dx * 0.016;
     else rig.rotate(dx, dy, touch);
     last.set(e.clientX, e.clientY);
@@ -201,6 +206,7 @@ export function controls(
       !pointers.delete(e.pointerId) ||
       dragged ||
       !subject ||
+      subject.userData.inactive ||
       rig.changing ||
       rig.locked
     )

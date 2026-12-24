@@ -415,59 +415,178 @@ body:not([data-mode="village"]) .lens,
   display: none;
 }
 dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  margin: 0;
   padding: 0;
-  border: none;
+  overflow: hidden;
+  overscroll-behavior: none;
   background: transparent;
-  width: min(88vw, 420px);
-  max-height: 88dvh;
-  border-radius: 7px;
-  box-shadow: 0 24px 80px #090d20aa;
   color: #493126;
+  user-select: none;
+  -webkit-user-select: none;
 }
 dialog::backdrop {
-  background: #08172d9c;
+  background: #08172da3;
   backdrop-filter: blur(4px);
 }
+dialog .round {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  right: calc(14px + env(safe-area-inset-right));
+  color: #fff2da;
+  border-color: #ffedce70;
+}
+.reader {
+  position: absolute;
+  inset: calc(60px + env(safe-area-inset-top))
+    calc(8px + env(safe-area-inset-right))
+    calc(14px + env(safe-area-inset-bottom))
+    calc(8px + env(safe-area-inset-left));
+  overflow: clip;
+  touch-action: none;
+}
+.reader.zoomed {
+  cursor: grab;
+}
+.reader.zoomed:active {
+  cursor: grabbing;
+}
+.spread {
+  width: 960px;
+  height: 600px;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin: -300px 0 0 -480px;
+  pointer-events: none;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+}
 article {
-  background-color: #fff3d7;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='paper'%3E%3CfeTurbulence baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.18' filter='url(%23paper)'/%3E%3C/svg%3E");
-  padding: clamp(20px, 5vh, 38px) 9%;
-  border: 6px solid var(--ink);
-  outline: 1px dashed #a7855f;
-  outline-offset: -15px;
+  height: 100%;
+  position: relative;
+  perspective: 4500px;
   font:
-    clamp(1.32rem, 3.2vh, 1.6rem) / 1.38 "Patrick Hand",
+    33px/1.32 "Patrick Hand",
     cursive;
 }
-article img {
-  display: block;
-  width: 34%;
-  margin: 0 auto 4%;
+.leaf,
+.letter {
+  position: absolute;
+  inset: 0 0 0 50%;
+}
+.leaf {
+  transform-style: preserve-3d;
+  transform-origin: left center;
+  transform: rotateY(-180deg);
+}
+.cover,
+.illustration {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.cover,
+.page {
+  border-radius: 2px 11px 11px 2px;
+  box-shadow:
+    0 3px 0 #c79c70,
+    0 9px 25px #090d204d;
+}
+.page {
+  background-color: #fff3d7;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='paper'%3E%3CfeTurbulence baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.18' filter='url(%23paper)'/%3E%3C/svg%3E");
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border: solid var(--ink);
+  border-width: 7px 7px 7px 0;
+  padding: 42px 44px 42px 53px;
+}
+.page::after {
+  content: "";
+  position: absolute;
+  inset: 13px;
+  border: 2px dashed #a7855f91;
+  border-radius: 6px;
+}
+.letter {
+  box-shadow:
+    inset 36px 0 30px -23px #80533060,
+    0 3px 0 #c79c70,
+    0 9px 25px #090d204d;
+}
+.illustration {
+  transform: rotateY(180deg);
+  border-width: 7px 0 7px 7px;
+  border-radius: 11px 2px 2px 11px;
+  padding: 0;
+  box-shadow:
+    inset -38px 0 34px -25px #80533042,
+    0 3px 0 #c79c70,
+    0 9px 25px #090d204d;
+}
+.illustration img {
+  width: 100%;
 }
 article h2,
 article strong {
-  font-size: 1.1em;
+  font-size: 38px;
   color: var(--ink);
   font-weight: 400;
   margin: 0;
 }
 article p {
-  margin: 0.6em 0;
+  margin: 27px 0;
+  text-wrap: pretty;
 }
 article strong {
-  display: block;
   text-align: right;
 }
-article button.round {
-  position: absolute;
-  top: 17px;
-  right: 17px;
-  color: var(--ink);
-  border: none;
-  background: none;
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] .leaf {
+    animation: unfold 1080ms 150ms cubic-bezier(0.4, 0.04, 0.32, 1) both;
+  }
+  dialog[open] article {
+    animation: center-paper 1080ms 150ms cubic-bezier(0.4, 0.04, 0.32, 1) both;
+  }
+  dialog[open],
+  dialog[open]::backdrop {
+    animation: appear 190ms ease-out;
+  }
 }
-article button.round:hover {
-  background: #c0905826;
+@keyframes unfold {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+@keyframes center-paper {
+  from {
+    transform: translateX(-25%);
+  }
+  50% {
+    transform: translateX(-16%) scale(0.89);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 @media (pointer: coarse), (max-width: 680px) {
   .lens {
@@ -507,9 +626,6 @@ article button.round:hover {
   body:not([data-mode="globe"]) #hints {
     display: none;
   }
-  article img {
-    width: 16%;
-  }
 }
 
 @media (max-height: 600px) and (min-width: 681px) {
@@ -519,65 +635,5 @@ article button.round:hover {
   #hints,
   body:not([data-mode="globe"]) #hints {
     display: none;
-  }
-}
-@media (max-height: 640px) {
-  dialog article {
-    font-size: 1.25rem;
-    padding-block: 20px;
-  }
-  dialog article img {
-    width: 23%;
-  }
-}
-
-article {
-  position: relative;
-  perspective: 1150px;
-}
-article img.cover {
-  pointer-events: none;
-  position: absolute;
-  inset: -6px;
-  width: calc(100% + 12px);
-  height: calc(100% + 12px);
-  margin: 0;
-  transform-origin: left center;
-  backface-visibility: hidden;
-  transform: rotateY(-135deg);
-}
-@media (prefers-reduced-motion: no-preference) {
-  dialog[open] .cover {
-    animation: unfold 860ms 90ms cubic-bezier(0.38, 0.05, 0.36, 1) both;
-  }
-  dialog[open],
-  dialog[open]::backdrop {
-    animation: appear 220ms ease-out;
-  }
-}
-@keyframes unfold {
-  from {
-    transform: rotateY(0);
-  }
-  to {
-    transform: rotateY(-135deg);
-  }
-}
-@keyframes appear {
-  from {
-    opacity: 0;
-  }
-}
-@media (max-height: 460px) and (orientation: landscape) {
-  dialog {
-    width: min(88vw, 580px);
-  }
-  dialog article {
-    padding-inline: 6%;
-    font-size: 1.15rem;
-  }
-  dialog article img:not(.cover) {
-    float: left;
-    margin: 8% 4% 0 0;
   }
 }
