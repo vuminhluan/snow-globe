@@ -402,6 +402,7 @@ function pineLayer(
   base: number,
   color: string,
   phase: number,
+  bellPocket = false,
 ) {
   const rings = [
     [0.01, 0],
@@ -417,7 +418,9 @@ function pineLayer(
   ];
   const geo = new T.LatheGeometry(
     rings.map(([w, y]) => new T.Vector2(w * r, y * h)),
-    r > 0.5 ? 48 : 14,
+    // Keep this cutout at both detail levels. Ordinary 14-sided layers
+    // are simplified back to a circular profile in distantGeometry.
+    bellPocket ? 28 : r > 0.5 ? 48 : 14,
   );
   const a = geo.attributes.position;
   for (let i = 0; i < a.count; i++) {
@@ -427,7 +430,11 @@ function pineLayer(
       level = a.getY(i) / h;
     const fold =
       Math.cos(angle * 8 + phase) * 0.6 + Math.cos(angle * 5 - phase) * 0.4;
-    const scale = 1 + 0.09 * fold * (1 - level);
+    // Recess the lower bough and its snow together under the hanging bell.
+    const recess = bellPocket
+      ? 0.38 * T.MathUtils.smoothstep(Math.cos(angle + 0.33), 0.73, 0.986)
+      : 0;
+    const scale = (1 - recess) * (1 + 0.09 * fold * (1 - level));
     a.setXYZ(
       i,
       x * scale,
@@ -438,7 +445,14 @@ function pineLayer(
   geo.computeVertexNormals();
   shape(p, geo, color);
 }
-function pine(p: T.Group, x: number, z: number, size: number, cover?: T.Group) {
+function pine(
+  p: T.Group,
+  x: number,
+  z: number,
+  size: number,
+  cover?: T.Group,
+  bellPocket = false,
+) {
   const g = group(p, x, 0, z);
   g.scale.setScalar(size);
   cyl(g, 0, 0.15, 0, 0.09, 0.14, 0.46, bark);
@@ -452,8 +466,17 @@ function pine(p: T.Group, x: number, z: number, size: number, cover?: T.Group) {
       y,
       ["#41635a", "#51766c", "#68877a"][i],
       i,
+      bellPocket && i === 0,
     );
-    pineLayer(cover ?? g, r * 0.91, 0.67 - i * 0.075, y + 0.095, snow, i);
+    pineLayer(
+      cover ?? g,
+      r * 0.91,
+      0.67 - i * 0.075,
+      y + 0.095,
+      snow,
+      i,
+      bellPocket && i === 0,
+    );
   }
 }
 function starShape(

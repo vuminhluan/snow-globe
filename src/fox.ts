@@ -11,18 +11,36 @@ const { smoothstep: ease } = T.MathUtils;
 function tracks(scene: T.Scene) {
   const trail = group(scene);
   trail.name = "Paw prints";
-  const pad = new T.CircleGeometry(1, 12);
-  for (let i = 0; i < 5; i++) {
-    const t = i / 4;
-    const x = foxDen[0] + 3.45 - 2.28 * t,
-      z = foxDen[1] + 0.98 + 0.81 * (1 - t) ** 2 + (i % 2 ? 0.082 : -0.082);
-    const step = group(trail, x, 0.205, z);
-    step.rotation.y = Math.PI - 0.58 * (1 - t) + (i % 2 ? -0.12 : 0.12);
-    ball(step, 0, -0.126, 0, 0.5, 0.13, 0.39, snow);
+  const pad = new T.CircleGeometry(1, 16);
+  // Each pad has a shallow basin with a fine lip rising a few millimetres
+  // above the snow. Keep the floor just above the terrain to avoid z-fighting.
+  const lip = new T.LatheGeometry(
+    [
+      new T.Vector2(1.18, 0),
+      new T.Vector2(1.04, 0.012),
+      new T.Vector2(0.98, 0.012),
+      new T.Vector2(0.78, 0),
+    ],
+    16,
+  );
+  const steps = [
+    [0, 0.05],
+    [0.18, -0.18],
+    [0.42, 0.14],
+    [0.63, -0.09],
+    [0.82, 0.15],
+    [1, -0.12],
+  ];
+  for (const [i, [t, yaw]] of steps.entries()) {
+    const x = foxDen[0] + 3.75 - 2.57 * t,
+      z = foxDen[1] + 0.81 + 0.9 * (1 - t) ** 2 + (i % 2 ? 0.135 : -0.135);
+    const step = group(trail, x, 0.005, z);
+    step.rotation.y = Math.PI - 0.63 * (1 - t) + yaw;
     function imprint(dx: number, dz: number, w: number, d: number) {
-      const oval = shape(step, pad, "#7485a7", dx, 0.01, dz);
+      const oval = shape(step, pad, "#8296b7", dx, 0.001, dz);
       oval.rotation.x = -Math.PI / 2;
       oval.scale.set(w, d, 1);
+      shape(step, lip, snow, dx, 0, dz).scale.set(w, 1, d);
     }
     imprint(-0.045, 0, 0.092, 0.106);
     for (let j = -1.5; j < 2; j++)
@@ -35,6 +53,7 @@ function tracks(scene: T.Scene) {
 function shrub(scene: T.Scene) {
   const bush = group(scene, foxDen[0], 0, foxDen[1]);
   bush.name = "Snowy shrub";
+  bush.scale.set(1.36, 1.14, 1.22);
   return [-1, 1].map((s) => {
     const side = group(bush);
     ball(side, s * 0.19, 0.26, 0.09, 0.49, 0.28, 0.377, "#295043");
@@ -170,7 +189,7 @@ export function foxByCafe(scene: T.Scene, rustle: () => void) {
     const tilt = ease(age, 0.64, 1.07) * (1 - ease(age, 1.49, 1.91));
     tail.rotation.z = 0.038 * Math.sin(time * 2.23) - 0.18 * peek;
     head.visible = peek > 0;
-    head.position.y = 0.11 + 1.07 * peek;
+    head.position.y = 0.11 + 1.2 * peek;
     if (head.visible) {
       const dx = visitor ? visitor.x - head.position.x : 0;
       const dz = visitor ? visitor.z - head.position.z : 1;

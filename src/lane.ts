@@ -29,34 +29,27 @@ function turned(parent: T.Group, profile: number[][], color: string) {
   );
 }
 
-export function hangingBell(tree: T.Group, ring: () => void) {
+export function hangingBell(
+  tree: T.Group,
+  ring: () => void,
+  impact?: () => void,
+) {
+  // Nest the knot just under the middle whorl, inside the skirt of the fir.
   const branch = group(tree);
   branch.rotation.y = -0.33;
-  line(
-    branch,
+  const bank = group(branch, 0, 0.635, 0.396);
+  bank.scale.setScalar(0.18);
+  const cord = line(
+    bank,
     [
-      [0, 0.83, 0.16],
-      [0, 0.74, 0.42],
-      [0, 0.72, 0.62],
+      [0, 0.37, -0.65],
+      [0, 0.12, -0.12],
+      [0, 0, 0],
     ],
-    0.028,
-    "#634033",
+    0.027,
+    "#793632",
   );
-  for (const side of [-1, 1])
-    ball(
-      branch,
-      side * 0.052,
-      0.75,
-      0.41,
-      0.09,
-      0.06,
-      0.21,
-      spruce,
-    ).rotation.y = side * 0.27;
-  bake(branch);
-  const bank = group(branch, 0, 0.72, 0.59);
-  bank.scale.setScalar(0.235);
-  const powder = ball(bank, 0, -0.61, 0, 0.78, 0.82, 0.73, snow);
+  const powder = ball(bank, 0, -0.55, 0, 0.74, 0.77, 0.72, snow);
   powder.castShadow = false;
   const hinge = group(bank);
   hinge.name = "Brass bell";
@@ -98,8 +91,8 @@ export function hangingBell(tree: T.Group, ring: () => void) {
   shape(body, new T.TorusGeometry(0.087, 0.037, 8, 20), brass, 0, 1.16, 0);
   bake(hinge);
   hinge.visible = false;
-  const ribbon = group(bank, 0, 0.17, 0.57);
-  ribbon.scale.setScalar(1.25);
+  const ribbon = group(bank, 0, 0.11, 0.35);
+  ribbon.scale.setScalar(0.62);
   const scarlet = "#f03439";
   for (const side of [-1, 1]) {
     const loop = shape(
@@ -130,22 +123,73 @@ export function hangingBell(tree: T.Group, ring: () => void) {
   ball(ribbon, 0, 0, 0.08, 0.151, 0.15, 0.155, scarlet);
   bake(ribbon);
   let swing = Infinity;
+  let rings: number[] = [];
+  let falling = -1;
+  const start = new T.Vector3();
+  const drift = new T.Vector3();
+  const restingHeight = 0.15;
+  let duration = 0;
+
   hinge.userData.hitHeight = -0.63;
   hinge.userData.hitRadius = 26;
   hinge.userData.action = {
     kind: "bell",
     activate() {
-      if (hinge.visible && swing > 0.36) {
-        swing = 0;
-        ring();
+      if (!hinge.visible || hinge.userData.inactive || swing <= 0.36) return;
+      swing = 0;
+      ring();
+      const now = performance.now();
+      rings = rings.filter((t) => now - t <= 5000);
+      rings.push(now);
+      if (rings.length === 5) {
+        hinge.userData.inactive = true;
+        falling = 0;
       }
     },
   };
   return (dt: number, cleared: boolean) => {
-    if (cleared) {
+    if (cleared && !hinge.visible) {
       powder.visible = false;
       hinge.visible = true;
       ribbon.position.z = 0.08;
+    }
+    if (falling >= 0) {
+      const slip = 0.16;
+      const before = falling;
+      falling += dt;
+      if (before < slip) {
+        const t = ease(falling, 0, slip);
+        hinge.position.y = -0.2 * t;
+        hinge.rotation.z = 0.34 * t;
+        cord.scale.y = 1 - t;
+        ribbon.rotation.z = t * 0.55;
+        if (falling < slip) return;
+        cord.visible = false;
+        // Detach in world space so subsequent sways cannot move the fallen bell.
+        tree.parent!.attach(hinge);
+        start.copy(hinge.position);
+        drift
+          .subVectors(start, tree.position)
+          .setY(0)
+          .normalize()
+          .multiplyScalar(0.57);
+        duration = Math.sqrt((2 * (start.y - restingHeight)) / 9.81);
+      }
+      const t = Math.min(1, (falling - slip) / duration);
+      hinge.position.copy(start).addScaledVector(drift, t);
+      hinge.position.y = T.MathUtils.lerp(start.y, restingHeight, t * t);
+      hinge.rotation.set(
+        0,
+        branch.rotation.y,
+        0.34 + (Math.PI / 2 - 0.34) * t,
+        "YXZ",
+      );
+      if (t >= 1) {
+        falling = -1;
+        swing = Infinity;
+        impact?.();
+      }
+      return;
     }
     if (swing < 2.2) {
       swing += dt;

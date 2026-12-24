@@ -8,19 +8,23 @@
       name="description"
       content="Explore a miniature Christmas village in an interactive snow globe, with falling snow and music-box chimes."
     />
-    <title>Christmas 2027 · Snow Globe</title>
+    <title>Snowbound Village · Snow Globe</title>
+    <link rel="stylesheet" href="/src/style.css" />
     <link rel="icon" type="image/svg+xml" href="/globe.svg" />
   </head>
-  <body>
+  <body data-mode="globe">
     <div id="sky" aria-hidden="true"></div>
     <main>
       <canvas
         id="globe"
         tabindex="0"
-        aria-label="Interactive Christmas village. Drag to rotate, scroll to zoom, click objects to interact."
+        aria-label="Snowbound Village. Drag to rotate, scroll to zoom, click objects to interact."
       ></canvas>
       <div id="fallback" hidden>
-        <img src="/village-still.webp" alt="Christmas snow globe" />
+        <img
+          src="/village-still.webp"
+          alt="Snowbound Village in a snow globe"
+        />
         <p>
           This snow globe needs WebGL 2. Enable hardware acceleration to
           explore.
@@ -33,10 +37,29 @@
     <header>
       <div class="wordmark"><img alt="" src="/globe.svg" />Snow Globe</div>
       <button id="exit" hidden><i data-icon="back"></i>Back to Village</button>
-      <h1><small>✦</small> Christmas <em>2027</em> <small>✦</small></h1>
+      <button
+        id="toggle"
+        aria-controls="lower-controls"
+        aria-expanded="true"
+        hidden
+      >
+        <i data-icon="hide"></i><span>Hide controls</span>
+      </button>
+      <h1><small>✦</small> Snowbound <em>Village</em> <small>✦</small></h1>
       <nav aria-label="Experience controls">
-        <button id="sound" aria-pressed="false">
-          <i data-icon="muted"></i><span>Sound off</span>
+        <button
+          id="trophy"
+          class="round"
+          aria-label="Achievements"
+          aria-haspopup="dialog"
+          aria-controls="collection"
+          title="Achievements"
+          hidden
+        >
+          <i data-icon="trophy"></i>
+        </button>
+        <button id="sound" aria-pressed="false" aria-describedby="sound-tip">
+          <i data-icon="muted"></i><span>Enable sound</span>
         </button>
         <label class="round" title="Graphics quality">
           <i data-icon="quality"></i>
@@ -55,12 +78,13 @@
         >
           <i data-icon="expand"></i>
         </button>
+        <div id="sound-tip">Turn on sound for music and village sounds.</div>
       </nav>
     </header>
     <div id="status" role="status"></div>
-    <footer>
+    <footer id="lower-controls">
       <section aria-label="Explore the village">
-        <button id="outside"><i data-icon="globe"></i>Globe View</button>
+        <button id="outside" hidden><i data-icon="globe"></i>Globe View</button>
         <button id="shake"><i data-icon="shake"></i>Shake</button>
         <button id="village"><i data-icon="cottage"></i>Explore Village</button>
         <button
@@ -75,7 +99,7 @@
       <div id="hints"></div>
     </footer>
     <div id="curtain" aria-hidden="true"></div>
-    <dialog aria-labelledby="greeting">
+    <dialog id="card" aria-labelledby="greeting">
       <button
         class="round"
         aria-label="Close card"
@@ -98,6 +122,31 @@
             </div>
           </article>
         </div>
+      </div>
+    </dialog>
+    <button id="unlocked" aria-live="polite" aria-haspopup="dialog" hidden>
+      <span class="badge"></span>
+      <span
+        ><span class="eyebrow">Achievement unlocked</span><strong></strong
+      ></span>
+    </button>
+    <dialog id="collection" aria-labelledby="collection-title">
+      <div class="collection-head">
+        <div class="eyebrow">Snowbound Village</div>
+        <h2 id="collection-title">Achievements</h2>
+        <button
+          id="close-collection"
+          class="round"
+          aria-label="Close achievements"
+          data-icon="close"
+          autofocus
+        ></button>
+      </div>
+      <ul id="earned"></ul>
+      <div class="collection-actions">
+        <button id="share"><i data-icon="share"></i>Share</button>
+        <button id="save"><i data-icon="save"></i>Save image</button>
+        <span role="status" id="share-status"></span>
       </div>
     </dialog>
     <script type="module" src="/src/main.ts"></script>

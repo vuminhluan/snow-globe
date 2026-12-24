@@ -22,14 +22,15 @@ export function snowyPine(
   z: number,
   size: number,
   ring?: () => void,
+  impact?: () => void,
 ) {
   const trunk = group(scene, x, 0, z);
   trunk.scale.setScalar(size);
   const canopy = group(trunk);
   const cover = group(trunk);
-  pine(canopy, 0, 0, 1, cover);
+  pine(canopy, 0, 0, 1, cover, !!ring);
   bake(canopy);
-  const bell = ring && hangingBell(trunk, ring);
+  const bell = ring && hangingBell(trunk, ring, impact);
   const ease = T.MathUtils.smoothstep;
   const layers = cover.children.map((cap, i) => {
     const mesh = cap as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>;
@@ -461,6 +462,7 @@ export function flyby(
   scene: T.Scene,
   play: (cue: "bell" | "release" | "chuckle") => void,
   random = Math.random,
+  onLaugh?: () => void,
 ) {
   const team = group(scene);
   const { lead, rear, sleigh } = sleighModel(team);
@@ -469,15 +471,41 @@ export function flyby(
   const cloud = driftingCloud(scene);
   let elapsed = -18,
     clock = 0;
-  let laughed = false;
+  let laughed = false,
+    releasesSinceLaugh = 0,
+    joy = Infinity;
+  // A little calligraphic puff stays legible as the sleigh turns away.
+  const canvas = document.createElement("canvas");
+  canvas.width = 384;
+  canvas.height = 154;
+  const pen = canvas.getContext("2d")!;
+  pen.font = "italic bold 95px Georgia, serif";
+  pen.textAlign = "center";
+  pen.lineJoin = "round";
+  pen.lineWidth = 12;
+  pen.strokeStyle = "#572536";
+  pen.strokeText("Ho ho!", 192, 111);
+  pen.fillStyle = "#fff0bd";
+  pen.fillText("Ho ho!", 192, 111);
+  const words = new T.CanvasTexture(canvas);
+  words.colorSpace = T.SRGBColorSpace;
+  const laugh = new T.Sprite(
+    new T.SpriteMaterial({ map: words, toneMapped: false, depthWrite: false }),
+  );
+  laugh.name = "Santa laughs";
+  laugh.visible = false;
+  sleigh.add(laugh);
   team.visible = false;
   team.userData.action = {
     kind: "sleigh",
     activate() {
       if (!drops.release()) return;
       play("release");
-      if (!laughed && random() < 0.45) {
+      if (!laughed && (++releasesSinceLaugh >= 3 || random() < 0.45)) {
         laughed = true;
+        releasesSinceLaugh = 0;
+        joy = 0;
+        onLaugh?.();
         play("chuckle");
       }
     },
@@ -511,6 +539,17 @@ export function flyby(
       );
       team.rotation.set(-0.115, a, incline, "YXZ");
       team.scale.setScalar(1.26);
+    }
+    if (joy < 1.55) {
+      joy += dt;
+      const amount =
+        T.MathUtils.smoothstep(joy, 0, 0.16) *
+        (1 - T.MathUtils.smoothstep(joy, 1.03, 1.55));
+      laugh.visible = amount > 0 && age < circuit - 0.36;
+      laugh.position.set(0, 3.2 + 0.67 * joy, 0);
+      laugh.scale.set(4.35, 1.75, 1).multiplyScalar(amount);
+      sleigh.position.y = 0.2 * amount * Math.abs(Math.sin(joy * 8.5));
+      sleigh.rotation.z = -0.08 * amount * Math.sin(joy * 17);
     }
     dust(age, clock);
     drops.update(dt);

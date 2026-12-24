@@ -61,7 +61,10 @@ export const gnome: Point = [13.35, -7.53];
 export const foxDen: Point = [-4.14, -16.88];
 export const bellFir: Point = [9.4, -5.35];
 export const benches: [number, number, number][] = [];
-export const pines: [number, number, number][] = [];
+export const pines: [number, number, number][] = [
+  [foxDen[0] - 0.67, foxDen[1] - 1.45, 1.77],
+  [foxDen[0] + 0.83, foxDen[1] - 0.96, 1.19],
+];
 export const friends = [
   [4.95, 10.55, -0.48],
   [-5.12, 17.35, 1.4],

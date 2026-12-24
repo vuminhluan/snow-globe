@@ -10,7 +10,8 @@ import { detailLevels } from "../src/model.ts";
 import { VillageAudio } from "../src/audio.ts";
 import { snowFriend } from "../src/snowman.ts";
 import { underIce } from "../src/penguin.ts";
-import { flyby } from "../src/winter.ts";
+import { Achievements } from "../src/achievements.ts";
+import { flyby, snowyPine } from "../src/winter.ts";
 
 // Keep real geometry, bounds, LOD and raycasting. Skip rasterization in Node.
 const noop = () => {};
@@ -866,3 +867,186 @@ for (const [w, h, touch] of views) {
     },
   );
 }
+
+test("only five successful rings in a rolling five seconds drop the bell once", (t) => {
+  const clearing = new T.Scene();
+  let now = 0,
+    rings = 0,
+    impacts = 0;
+  t.mock.method(performance, "now", () => now);
+  const tick = snowyPine(
+    clearing,
+    9.4,
+    -5.35,
+    2.2,
+    () => rings++,
+    () => impacts++,
+  );
+  const tree = clearing.children[0],
+    bell = clearing.getObjectByName("Brass bell");
+  const ring = bell.userData.action.activate;
+  function wait(seconds) {
+    now += seconds * 1000;
+    tick(now / 1000, seconds);
+    clearing.updateMatrixWorld();
+  }
+  ring();
+  assert.equal(rings, 0);
+  tree.userData.action.activate();
+  wait(2);
+  const center = bell.localToWorld(new T.Vector3(0, -0.63, 0));
+  for (const yaw of [-1, -0.33, 0.24]) {
+    const dir = new T.Vector3(Math.sin(yaw), 0.2, Math.cos(yaw)).normalize();
+    const ray = new T.Raycaster(
+      center.clone().addScaledVector(dir, 6),
+      dir.negate(),
+    );
+    const first = ray
+      .intersectObject(tree)
+      .find((hit) => hit.object.visible && hit.object.parent.visible);
+    assert.equal(first?.object.parent.name, "Brass bell");
+  }
+  for (let i = 0; i < 6; i++) {
+    ring();
+    ring();
+    wait(1.4);
+  }
+  assert.equal(rings, 6);
+  assert.ok(!bell.userData.inactive);
+  wait(6);
+  for (let i = 0; i < 4; i++) {
+    ring();
+    wait(0.5);
+  }
+  assert.ok(!bell.userData.inactive);
+  ring();
+  assert.equal(rings, 11);
+  wait(0.2);
+  assert.equal(impacts, 0);
+  wait(0.65);
+  assert.equal(impacts, 1);
+  assert.ok(bell.parent === clearing && bell.userData.inactive);
+  assert.equal(bell.rotation.z, Math.PI / 2);
+  const bounds = new T.Box3().setFromObject(bell, true);
+  assert.ok(bounds.min.y < 0 && bounds.min.y > -0.12 && bounds.max.y > 0.3);
+  const final = bell.position.clone();
+  tree.userData.action.activate();
+  wait(16);
+  ring();
+  assert.ok(bell.position.equals(final));
+  assert.equal(rings, 11);
+  assert.equal(impacts, 1);
+});
+
+test("the third successful gift guarantees a visible laugh even without audio", () => {
+  const sky = new T.Scene();
+  const progress = new Achievements();
+  const tick = flyby(
+    sky,
+    noop,
+    () => 0.99,
+    () => progress.laughed(),
+  );
+  const drop = sky.children.find((o) => o.userData.action?.kind === "sleigh")
+    .userData.action.activate;
+  tick(21);
+  for (let i = 0; i < 2; i++) {
+    drop();
+    drop();
+    tick(2);
+    assert.deepEqual(progress.unlocked, []);
+  }
+  drop();
+  tick(0.2);
+  assert.ok(sky.getObjectByName("Santa laughs").visible);
+  assert.deepEqual(progress.unlocked, ["jolly"]);
+  tick(2);
+  assert.ok(!sky.getObjectByName("Santa laughs").visible);
+});
+
+test("village awards follow simultaneous switches and completed animations", () => {
+  const fresh = new T.Scene(),
+    notices = [];
+  const progress = new Achievements((id) => notices.push(id));
+  const village = makeVillage(fresh, noop, noop, progress);
+  const actions = {};
+  fresh.traverse((o) => {
+    const action = o.userData.action;
+    if (action) (actions[action.kind] ??= []).push(action.activate);
+  });
+  const { lamp, cottage, cup, snowman, gift } = actions;
+  for (const [lights, n, award] of [
+    [lamp, lamp.length, "lamps"],
+    [cottage, 5, "cottages"],
+  ]) {
+    for (const flip of lights.slice(0, n - 1).reverse()) flip();
+    lights[0]();
+    lights[n - 1]();
+    assert.ok(!progress.unlocked.includes(award));
+    lights[0]();
+    assert.ok(progress.unlocked.includes(award));
+    lights[0]();
+    lights[0]();
+  }
+  let clock = 0;
+  const advance = (dt, inside = false) =>
+    village.update((clock += dt), dt, false, inside);
+  for (const drop of cup) for (let i = 0; i < 3; i++) drop();
+  advance(0.77, true);
+  assert.deepEqual(notices, ["lamps", "cottages"]);
+  advance(0.02);
+  assert.deepEqual(notices, ["lamps", "cottages", "cups"]);
+  for (const fall of snowman) for (let i = 0; i < 5; i++) fall();
+  gift[1]();
+  advance(1.4);
+  assert.equal(notices.length, 3);
+  advance(0.02);
+  gift[0]();
+  advance(1.03);
+  assert.equal(notices.at(-1), "snowmen");
+  advance(0.02);
+  advance(4);
+  assert.deepEqual(notices, ["lamps", "cottages", "cups", "snowmen", "star"]);
+  assert.deepEqual(progress.unlocked, notices);
+});
+
+test("every lamp can be selected by its light on a zoomed phone", () => {
+  for (const lamp of byKind("lamp")) {
+    const { tap, rig, frame } = setup(390, 844, true);
+    const unit = 390 / (0.91 * 55);
+    rig.pan(-lamp.position.x * unit, -lamp.position.z * unit, 844);
+    rig.scale(-2);
+    rig.rotate(0, 170);
+    frame();
+    // Rotate past a roof if it hides the post from this approach.
+    for (let angle = 0; angle < 8; angle++) {
+      if (tap(lamp, [0, 0.89, 0]) === "lamp") break;
+      rig.rotate(196, 0);
+      frame();
+      assert.ok(angle < 7);
+    }
+    assert.equal(tap(lamp, [0, 0.89, 0], 7), "lamp");
+  }
+});
+
+test("the fox trail has low upward-facing rims and two firs behind the shrub", () => {
+  const trail = scene.getObjectByName("Paw prints");
+  const bounds = new T.Box3().setFromObject(trail, true);
+  assert.ok(bounds.min.y >= 0 && bounds.max.y < 0.02);
+  const mesh = trail.children[0];
+  const { position, normal } = mesh.geometry.attributes;
+  let rim = 0;
+  for (let i = 0; i < position.count; i++) {
+    if (position.getY(i) > 0.014 && normal.getY(i) > 0.5) rim++;
+  }
+  assert.ok(rim > 0);
+  const { x, z } = scene.getObjectByName("Snowy shrub").position;
+  const shelter = byKind("pine").filter(
+    (o) =>
+      Math.abs(o.position.x - x) < 1 &&
+      o.position.z < z &&
+      o.position.z > z - 2,
+  );
+  assert.equal(shelter.length, 2);
+  assert.notEqual(shelter[0].scale.y, shelter[1].scale.y);
+});

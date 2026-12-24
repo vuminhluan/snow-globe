@@ -79,7 +79,16 @@ export function controls(
     const touch = e.pointerType === "touch";
     const nearPine =
       rig.mode === "village" && hit?.userData.action.kind === "pine";
-    if (rig.mode === "globe" || (hit?.userData.hitRadius && !nearPine))
+    // Only widen a street light when the camera is close enough to separate
+    // it from the cards and the bell in the overview.
+    const distantLamp = (target: T.Object3D) =>
+      target.userData.action.kind === "lamp" &&
+      (rig.mode !== "village" ||
+        rig.camera.position.distanceTo(target.position) > 30);
+    if (
+      rig.mode === "globe" ||
+      (hit?.userData.hitRadius && !nearPine && !distantLamp(hit))
+    )
       return hit;
     // Enlarge tiny silhouettes without picking through the tree or a wall.
     let nearest: T.Object3D | undefined;
@@ -87,6 +96,7 @@ export function controls(
     for (const target of targets) {
       if (
         target.userData.inactive ||
+        distantLamp(target) ||
         !visible(target) ||
         (!underTree && target.userData.action.kind === "gift")
       )

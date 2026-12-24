@@ -1,17 +1,18 @@
-# Christmas 2027
+# Snowbound Village
 
-[Open the snow globe](https://christmas-2027-snow-globe.fairybrioche4.chatgpt.site) · [UX decisions](docs/christmas-2027-ux-brainstorm.md) · [V2 specification](docs/christmas-snow-globe-v2.md) · [Playtest Update 7](docs/christmas-2027-playtest-update-7-spec.md)
+[Open the snow globe](https://christmas-2027-snow-globe.fairybrioche4.chatgpt.site) · [UX decisions](docs/christmas-2027-ux-brainstorm.md) · [V2 specification](docs/christmas-snow-globe-v2.md) · [Playtest Update 7](docs/christmas-2027-playtest-update-7-spec.md) · [Playtest Update 8](docs/christmas-2027-playtest-update-8-spec.md)
 
 The village is a client-side Three.js scene with 12 cottages, a café, a Christmas tree and a frozen lake. It requires WebGL 2. The app generates models, card illustrations and music locally. It serves its own fonts and loads short clips from `public/sounds/` when sound is enabled.
 
 ## Explore
 
-- Rotate the globe, shake the snow and select **Explore Village**. Drag to orbit, scroll or pinch to zoom, and use Shift-drag, right-drag or two fingers to pan in Village View. Arrow keys rotate a focused canvas. Plus and minus adjust zoom.
+- Rotate the globe, shake the snow and select **Explore Village**. Drag to orbit, scroll or pinch to zoom, and use Shift-drag, right-drag or two fingers to pan in Village View. Arrow keys rotate a focused canvas. Plus and minus adjust zoom. **Hide controls** hides the bottom bar and gesture hints. The sound button and **Show controls** remain at the top.
 - The magnifying glass takes you to the foot of the tree. Pan and zoom in Village View to explore the lake. Drag to look around. **Back to Village** and Escape return to the saved angle, pan and zoom.
 - Select a hanging card for a fixed close-up, then select it again to read. At the foot of the tree a single tap opens the card. Close with the corner button, the backdrop or Escape.
 - Look for green parasols and tap the broad café window. The music box on the counter cycles through four tracks, including an instrumental adaptation of J. L. Pierpont’s *Jingle Bells*. The selection persists when leaving the café. Sound starts muted.
 - Tap lamps, cottages, chimneys, the tree, the ice, snowmen and some smaller firs. Watch for a sleigh overhead and tap it to drop presents before it reaches the cloud.
-- Follow the paw prints beside the café, look for a red ribbon on a small fir and find a red hat tip beside a cottage path. The bell and the garden keeper stay uncovered until the page reloads.
+- Follow the paw prints beside the café, look for a red ribbon on a small fir and find a red hat tip beside a cottage path. Five rings within five seconds drop the bell into the snow.
+- Discoveries can unlock illustrated achievements. Select a notification or the trophy to see the collection, share it or save a PNG. Progress lasts until reload, including when sound is off.
 
 ## Run and verify
 

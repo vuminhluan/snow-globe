@@ -1,3 +1,4 @@
+import type { Achievements } from "./achievements.ts";
 import * as T from "three";
 import { CameraRig, type Mode, type Viewpoint } from "./camera.ts";
 import { detailLevels } from "./model.ts";
@@ -31,11 +32,17 @@ export class GlobeWorld {
   constructor(
     private canvas: HTMLCanvasElement,
     play: (item: Item) => void,
+    achievements: Achievements,
     private change: (mode: Mode, busy: boolean) => void,
   ) {
-    this.village = makeVillage(this.scene, play, () => {
-      this.renderer.shadowMap.needsUpdate = true;
-    });
+    this.village = makeVillage(
+      this.scene,
+      play,
+      () => {
+        this.renderer.shadowMap.needsUpdate = true;
+      },
+      achievements,
+    );
     this.detail = detailLevels(this.scene);
     this.renderer = new T.WebGLRenderer({
       canvas,

@@ -393,6 +393,8 @@ export class VillageAudio {
     switch (item) {
       case "shatter":
         return this.sample("shards", at, 0.5, 0.95 + Math.random() * 0.09);
+      case "bellImpact":
+        return this.sample("powder", at, 0.42, 1.34);
       case "headImpact":
         return this.sample("powder", at, 0.49, 1.12);
       case "bodyImpact":

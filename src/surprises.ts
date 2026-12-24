@@ -121,7 +121,7 @@ function biscuit(toy: T.Group) {
   bake(toy);
 }
 
-export function surprises(scene: T.Scene) {
+export function surprises(scene: T.Scene, onStar?: () => void) {
   // Extend the snowy patch just over the front edge of the tree skirt.
   const drift = group(scene);
   ball(drift, 0, -0.048, 4.19, 2.5, 0.085, 1.16, snow);
@@ -214,6 +214,7 @@ export function surprises(scene: T.Scene) {
       b = clocks[1].t,
       c = clocks[2].t;
     if (a !== Infinity) {
+      if (a >= 1.04 && a - dt < 1.04) onStar?.();
       if (a >= 4) clocks[0].t = Infinity;
       const v = open(star, a, -1.14, 4.47, 0.15);
       star.toy.scale.x = v * (0.04 + 0.96 * ease(a, 0.88, 1.54));

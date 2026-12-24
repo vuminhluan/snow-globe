@@ -1,4 +1,4 @@
-import "./style.css";
+import { collection } from "./collection.ts";
 import { GlobeWorld } from "./world.ts";
 import { VillageAudio, tracks } from "./audio.ts";
 import type { Quality } from "./world.ts";
@@ -9,6 +9,12 @@ const paths: Record<string, string> = {
     '<circle cx="12" cy="10" r="8"/><path d="M7 17 5 21h14l-2-4M7.7 9A5 5 0 0 1 11 5.7"/>',
   quality:
     '<path d="M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
+  trophy:
+    '<path d="M6 3h12v5c0 4-3 7-6 7s-6-3-6-7zM6 5H2c0 5 2 7 6 7M18 5h4c0 5-2 7-6 7M12 15v4m-4 2h8"/>',
+  hide: '<path d="M3 3l18 18M9 5a11 11 0 0 1 13 7l-3 4M5 6l-3 6q5 9 14 6M10 10a3 3 0 0 0 4 4"/>',
+  show: '<path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  share: '<path d="M12 15V3m-4 4 4-4 4 4M7 10H4v11h16V10h-3"/>',
+  save: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   back: '<path d="m10 5-7 7 7 7M3 12h18"/>',
   lens: '<circle cx="10" cy="10" r="6.75"/><path d="m15 15 6 6"/>',
   close: '<path d="M5 5l14 14M5 19L19 5"/>',
@@ -67,8 +73,19 @@ function notice(s: string) {
   noticeTimer = window.setTimeout(() => status.classList.remove("show"), 2500);
 }
 const audio = new VillageAudio();
+const achievements = collection();
+const toggle = get("toggle");
+toggle.onclick = () => {
+  const hidden = document.body.classList.toggle("controls-hidden");
+  toggle.setAttribute("aria-expanded", String(!hidden));
+  toggle.querySelector("i")!.innerHTML = icon(hidden ? "show" : "hide");
+  toggle.querySelector("span")!.textContent = hidden
+    ? "Show controls"
+    : "Hide controls";
+};
 function update(mode: Mode, busy: boolean) {
   document.body.dataset.mode = mode;
+  toggle.hidden = mode !== "village";
   get("outside").hidden = mode !== "village";
   get("shake").hidden = get("village").hidden = mode !== "globe";
   get("exit").hidden = mode !== "inside";
@@ -91,7 +108,7 @@ function update(mode: Mode, busy: boolean) {
           : "");
   get("globe").setAttribute(
     "aria-label",
-    "Christmas village. " + hints.innerText,
+    "Snowbound Village. " + hints.innerText,
   );
 }
 update("globe", false);
@@ -100,13 +117,16 @@ try {
     get("globe") as HTMLCanvasElement,
     (item) => {
       audio.ring(item);
-      if (item === "music")
+      if (item === "music") {
+        achievements.selected(tracks[audio.track].name);
         notice(
           "♫ " +
             tracks[audio.track].name +
             (audio.enabled ? "" : " · Sound off"),
         );
+      }
     },
+    achievements,
     update,
   );
   get("outside").onclick = () => world.go("globe");
@@ -121,7 +141,7 @@ try {
   document.addEventListener("keydown", (e) => {
     if (
       e.key === "Escape" &&
-      !document.querySelector("dialog")!.open &&
+      !document.querySelector("dialog[open]") &&
       document.body.dataset.mode === "inside"
     )
       world.go("village");
@@ -136,7 +156,7 @@ try {
   console.error("Snow globe initialization failed", err);
 }
 const sound = document.querySelector<HTMLButtonElement>("#sound")!;
-sound.ariaLabel = "Sound";
+
 sound.onclick = async () => {
   sound.disabled = true;
   try {
@@ -147,7 +167,11 @@ sound.onclick = async () => {
     );
     sound.querySelector("span")!.textContent = audio.enabled
       ? "Sound on"
-      : "Sound off";
+      : "Enable sound";
+    if (audio.enabled) {
+      get("sound-tip").hidden = true;
+      sound.removeAttribute("aria-describedby");
+    }
   } catch {
     notice("Audio is unavailable in this browser.");
   } finally {

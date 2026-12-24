@@ -256,7 +256,7 @@ export function hangingCards(scene: T.Scene) {
   };
 }
 export function showNote(index: number, paper: () => void, close: () => void) {
-  const dialog = document.querySelector("dialog")!;
+  const dialog = document.querySelector<HTMLDialogElement>("#card")!;
   const note = notes[index];
   dialog.querySelector<HTMLImageElement>(".cover")!.src = drawing(
     index,

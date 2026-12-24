@@ -1,3 +1,4 @@
+import { Achievements } from "./achievements.ts";
 import { gardenKeeper } from "./lane.ts";
 import { foxByCafe } from "./fox.ts";
 import { snowFriend } from "./snowman.ts";
@@ -44,6 +45,7 @@ export type Item =
   | "bodyImpact"
   | "release"
   | "chuckle"
+  | "bellImpact"
   | "bell"
   | "fox"
   | "paper"
@@ -72,10 +74,15 @@ export function makeVillage(
   scene: T.Scene,
   play: (item: Item) => void,
   updateShadows?: () => void,
+  achievements = new Achievements(),
 ) {
   terrain(scene);
-  const windowView = makeCafe(scene, () => play("shatter"));
-  const flight = flyby(scene, play);
+  const windowView = makeCafe(
+    scene,
+    () => play("shatter"),
+    (id) => achievements.fell("cups", id),
+  );
+  const flight = flyby(scene, play, Math.random, () => achievements.laughed());
   const ticks: ((time: number, dt: number) => void)[] = [];
   const glow = glowMap();
   function interactive(o: T.Object3D, kind: Item, activate: () => void) {
@@ -105,7 +112,7 @@ export function makeVillage(
     parent.add(light);
     return light;
   }
-  function illumination(obj: T.Group, kind: "lamp" | "cottage", phase: number) {
+  function illumination(obj: T.Group, kind: "lamp" | "cottage", id: number) {
     const lantern = kind === "lamp";
     const paint = new T.MeshStandardMaterial({
       color: "#ffb04b",
@@ -131,12 +138,13 @@ export function makeVillage(
     let on = true;
     interactive(obj, kind, () => {
       on = !on;
+      achievements.light(kind, id, on);
       light.visible = pool.visible = on;
       paint.color.set(on ? "#ffb04b" : "#374762");
     });
     ticks.push((t) => {
       paint.emissiveIntensity = on
-        ? 1.23 + 0.38 * Math.sin(t * 1.43 + phase * 4)
+        ? 1.23 + 0.38 * Math.sin(t * 1.43 + id * 4)
         : 0;
     });
     return paint;
@@ -183,7 +191,7 @@ export function makeVillage(
     );
   }
   bake(gifts);
-  ticks.push(surprises(scene));
+  ticks.push(surprises(scene, () => achievements.starRevealed()));
   const cards = hangingCards(scene);
   let pattern = 0;
   interactive(tree, "tree", () => {
@@ -212,7 +220,14 @@ export function makeVillage(
     if (Math.hypot(x, z) > 21.5) continue;
     const hasBell = x === bellFir[0] && z === bellFir[1];
     ticks.push(
-      snowyPine(scene, x, z, size, hasBell ? () => play("bell") : undefined),
+      snowyPine(
+        scene,
+        x,
+        z,
+        size,
+        hasBell ? () => play("bell") : undefined,
+        () => play("bellImpact"),
+      ),
     );
   }
   // Distant trees extend the horizon only from eye height.
@@ -256,7 +271,7 @@ export function makeVillage(
     const building = group(home);
     const chimney = cottageModel(
       building,
-      illumination(home, "cottage", style),
+      illumination(home, "cottage", i),
       style,
     );
     const smoke = addSmoke(home, i, chimney.position.y);
@@ -266,15 +281,22 @@ export function makeVillage(
   lamps.forEach(([x, z], i) => {
     const post = group(scene, x, 0, z);
     post.scale.setScalar(3.1);
+    post.userData.hitRadius = 16;
+    post.userData.hitHeight = 0.89;
     lamp(group(post), illumination(post, "lamp", i));
   });
-  for (const [x, z, a] of friends) {
+  for (const [id, [x, z, a]] of friends.entries()) {
     const friend = group(scene, x, 0, z);
     friend.rotation.y = a;
     friend.userData.hitRadius = 22;
     friend.userData.hitHeight = 0.88;
     friend.scale.setScalar(1.48);
-    ticks.push(snowFriend(friend, play, updateShadows));
+    ticks.push(
+      snowFriend(friend, play, () => {
+        updateShadows?.();
+        achievements.fell("snowmen", id);
+      }),
+    );
   }
   const ice = group(scene, lake.x, 0.03, lake.z);
   const surface = shape(
