@@ -57,12 +57,9 @@ export const cardAnchors = chooseBranches();
 export const paths: [string, string][] = [["rear", "north"]];
 export const houses: [number, number, number][] = [];
 export const lamps: Point[] = [];
-export const bellDrift: Point = [-13.55, -0.26];
-export const lanterns: Point[] = [
-  [13.21, -7.73],
-  [13.21, -4.93],
-  [13.21, -1.84],
-];
+export const gnome: Point = [13.35, -7.53];
+export const foxDen: Point = [-4.14, -16.88];
+export const bellFir: Point = [9.4, -5.35];
 export const benches: [number, number, number][] = [];
 export const pines: [number, number, number][] = [];
 export const friends = [
@@ -97,8 +94,8 @@ for (const s of [-1, 1]) {
     [s * 16, 10.3, -s * 1.85],
     [s * 12, 14.9, -s * 2.93],
     [s * 9, -15.7, -s * 0.44],
-    [s * 3.1, -16.9, -s * 0.07],
   );
+  if (s === 1) houses.push([3.1, -16.9, -0.07]);
   lamps.push(
     [s * 3.9, 6.8],
     [s * 7.6, 1.8],
@@ -140,9 +137,11 @@ export function neighbors(stop: string) {
     .map(([a, b]) => (a === stop ? b : a));
 }
 
-export const isTallCottage = (index: number) => [0, 8, 12].includes(index);
+// Retain the original east-side proportions and paint after removing the west cottage.
+export const cottageStyle = (i: number) => (i > cafe.index ? i + 1 : i);
+export const isTallCottage = (index: number) => [0, 7, 11].includes(index);
 export const cottageWidth = (i: number) => (isTallCottage(i) ? 2.42 : 3.23);
-export const cottageDepth = (i: number) => 2.89 + 0.15 * (i % 3);
+export const cottageDepth = (i: number) => 2.89 + 0.15 * (cottageStyle(i) % 3);
 export function nearestPoint(
   [x, z]: Point,
   [a, b]: Point,

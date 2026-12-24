@@ -46,6 +46,28 @@ const nocturne: Bar[] = [
   [Em, 64],
 ];
 
+// J. L. Pierpont, The One Horse Open Sleigh (Oliver Ditson, 1857).
+// Public-domain tune in C, with the familiar later refrain. The player
+// reads eighth-note attacks, including the pickups at the ends of bars.
+const jingleBells: Bar[] = [
+  [C, 67, 76, 74, 72, 67, 0, 0, 67],
+  [C, 67, 76, 74, 72, 69, 0, 0, 69],
+  [F, 69, 77, 76, 74, 71, 0, 0, 71],
+  [G7, 79, 79, 77, 74, 76],
+  [C, 67, 76, 74, 72, 67, 0, 0, 67],
+  [C, 67, 76, 74, 72, 69, 0, 0, 69],
+  [F, 69, 77, 76, 74, 79, 79, 79, 79],
+  [G7, 81, 79, 77, 74, 72, 0, 79],
+  [C, 76, 76, 76, 0, 76, 76, 76],
+  [C, 76, 79, 72, 74, 76],
+  [F, 77, 77, 77, 77, 77, 76, 76, 76],
+  [G7, 76, 74, 74, 76, 74, 0, 79],
+  [C, 76, 76, 76, 0, 76, 76, 76],
+  [C, 76, 79, 72, 74, 76],
+  [F, 77, 77, 77, 77, 77, 76, 76, 76],
+  [C, 79, 79, 77, 74, 72],
+];
+
 type Track = {
   name: string;
   bpm: number;
@@ -131,9 +153,16 @@ export const tracks: Track[] = [
       [Am, 69],
     ],
   },
+  {
+    name: "Jingle Bells",
+    bpm: 104,
+    beats: 4,
+    bars: [...jingleBells, ...jingleBells],
+  },
 ];
 
 const samples = [
+  "water",
   "shards",
   "chuckle",
   "release",
@@ -272,6 +301,14 @@ export class VillageAudio {
         this.note(n + 12, at, 1.1, 0.021, 1, this.music);
         this.note(n + 12, at, 0.62, 0.009, 2.72, this.music);
       }
+    } else if (this.track === 3) {
+      if (n) this.piano(n, at, 0.066 * accent, 1.06);
+      if (beat === 0 || beat === 4) this.pluck(bass, at, 0.046);
+      if (beat === 2 || beat === 6) this.pluck(beat === 2 ? lo : hi, at, 0.025);
+      if (n && beat === 0 && (bar % 16 >= 8 || (bar >= 16 && bar % 2 === 0))) {
+        this.note(n + 12, at, 1.1, 0.016, 1, this.music);
+        this.note(n + 12, at, 0.62, 0.006, 2.72, this.music);
+      }
     } else {
       if (n) this.piano(n, at, 0.054 * accent, 4.1);
       if (beat === 0) this.strings(chord, at, duration);
@@ -380,14 +417,11 @@ export class VillageAudio {
     this.lastEffect.set(item, at);
     switch (item) {
       case "sleigh":
-        [91, 96, 95, 98, 100].forEach((n, i) => {
-          const t = at + [0, 0.12, 0.34, 0.46, 0.69][i];
-          this.note(n, t, 0.62, 0.049);
-          this.note(n, t, 0.34, 0.023, 1.49);
-          this.note(n, t, 0.24, 0.011, 2.67);
-          this.rustle(t, 3.1, 0.12, 0.088);
-        });
-        return;
+        return; // The flight itself emits one bell when the lead deer emerges.
+      case "dive":
+        return this.sample("water", at, 0.53, 0.9);
+      case "surface":
+        return this.sample("water", at, 0.18, 1.23);
       case "paper":
       case "gift":
         this.rustle(at, 2.3, 0.43, 0.26);

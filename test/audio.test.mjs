@@ -94,7 +94,7 @@ test("sound starts muted, the music box cycles even when muted, and mute stops s
   assert.equal(audio.track, 1);
   assert.equal(starts.length, 0);
   await audio.setEnabled(true);
-  for (const next of [2, 0, 1]) {
+  for (const next of [2, 3, 0, 1]) {
     const before = starts.length;
     audio.ring("music");
     assert.equal(audio.track, next);
@@ -106,7 +106,7 @@ test("sound starts muted, the music box cycles even when muted, and mute stops s
   sleep();
   assert.equal(context.state, "suspended");
   tick(2);
-  audio.ring("sleigh");
+  audio.ring("bell");
   assert.equal(starts.length, before);
   await audio.setEnabled(true);
   assert.equal(audio.track, 1);
@@ -114,10 +114,10 @@ test("sound starts muted, the music box cycles even when muted, and mute stops s
   assert.ok(starts.length > before);
 });
 
-test("all three scores play through the loop boundary at their own tempos", async () => {
+test("all four scores play through the loop boundary at their own tempos", async () => {
   assert.deepEqual(
     tracks.map((t) => t.name),
-    ["Lantern Waltz", "Skating Day", "Midnight Snow"],
+    ["Lantern Waltz", "Skating Day", "Midnight Snow", "Jingle Bells"],
   );
   for (const [index, track] of tracks.entries()) {
     const { bpm, bars, beats } = track;
@@ -143,12 +143,15 @@ test("all three scores play through the loop boundary at their own tempos", asyn
 test("a brief sleigh cue leaves the ongoing score and its timing intact", async () => {
   const { audio, tick, starts, fades } = player();
   await audio.setEnabled(true);
+  await new Promise(setImmediate);
   tick(0.1);
   const before = starts.length;
-  audio.ring("sleigh");
+  audio.ring("bell");
   const cue = starts.slice(before);
-  assert.ok(cue.some((event) => event.type === "tone"));
-  assert.ok(cue.every((event) => event.end < 1.5));
+  assert.deepEqual(
+    cue.map((e) => e.path),
+    ["/sounds/brass.mp3"],
+  );
   const after = starts.length;
   tick(0.4);
   tick(0.8);
@@ -186,6 +189,8 @@ test("animation cues share the mute setting and simultaneous impacts are not dro
     "chuckle",
     "bell",
     "fox",
+    "dive",
+    "surface",
   ];
   for (const cue of cues) audio.ring(cue);
   assert.equal(starts.length, 0);
@@ -206,6 +211,8 @@ test("animation cues share the mute setting and simultaneous impacts are not dro
       "brass",
       "brush",
       "brush",
+      "water",
+      "water",
     ].map((name) => "/sounds/" + name + ".mp3"),
   );
   for (const { path } of clips)

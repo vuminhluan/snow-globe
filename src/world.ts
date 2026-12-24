@@ -143,6 +143,7 @@ export class GlobeWorld {
       dt,
       rig.fixed || this.reduced.matches,
       cafe,
+      rig.camera.position,
     );
     this.snow.visible(!cafe);
     this.snow.update(this.reduced.matches ? dt * 0.3 : dt);

@@ -197,7 +197,7 @@ function cocoa(parent: T.Group, index: number, shatter: () => void) {
     // Start this clock when the cup actually vanishes, even if the visitor
     // changes views while the sound is pending.
     if (!cup.visible) {
-      if (elapsed >= 1) {
+      if (elapsed >= 0.5) {
         elapsed = Infinity;
         shatter();
       }

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { showNote } from "../src/cards.ts";
 
 const noop = () => {};
@@ -171,3 +172,26 @@ for (const [w, h] of [
     },
   );
 }
+
+test("the café note is unchanged and the five clues are readable in any order", () => {
+  const { nodes } = reader(390, 844);
+  const spec = readFileSync(
+    new URL(
+      "../docs/christmas-2027-playtest-update-7-spec.md",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  for (const i of [4, 3, 0, 5, 1, 2]) {
+    showNote(i, noop, noop);
+    const note = [nodes.h2, nodes.p, nodes.strong].map((n) => n.textContent);
+    if (i === 0)
+      assert.deepEqual(note, [
+        "Dear traveller,",
+        "I’ve saved you the seat by the café window. Look for the cocoa with two marshmallows. One is for stirring and one is for luck.",
+        "An, at the café",
+      ]);
+    else assert.ok(spec.includes("> " + note.join("  \n> ")));
+    nodes.button.onclick();
+  }
+});

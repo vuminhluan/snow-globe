@@ -143,18 +143,20 @@ export class CameraRig {
       o.pitch = clamp(o.pitch - dy * 0.003, -1.46, this.pitchLimit());
     }
   }
+  private get villageDistance() {
+    return Math.max(56, 55 / this.camera.aspect);
+  }
   scale(amount: number) {
     if (this.changing || this.inside || this.locked) return;
     const o = this.overview;
-    o.zoom = clamp(o.zoom * Math.exp(amount), this.glass ? 0.49 : 0.32, 1.52);
+    // Portrait screens start farther out. Give them the same closest orbit
+    // as landscape screens, so the lake can be explored by pinch and pan.
+    const nearest = this.glass ? 0.49 : 17.92 / this.villageDistance;
+    o.zoom = clamp(o.zoom * Math.exp(amount), nearest, 1.52);
   }
   private distance(o = this.overview) {
-    const aspect = this.camera.aspect;
-    return (
-      (o === this.globe
-        ? 139 * Math.max(1, 0.84 / aspect)
-        : Math.max(56, 55 / aspect)) * o.zoom
-    );
+    if (o === this.village) return this.villageDistance * o.zoom;
+    return 139 * Math.max(1, 0.84 / this.camera.aspect) * o.zoom;
   }
   private pitchLimit() {
     return this.mode === "globe" ? -0.1 : -Math.asin(15 / this.distance());
@@ -170,6 +172,11 @@ export class CameraRig {
     center.y = 2;
   }
   update(dt: number) {
+    // Keep the pitch limit valid when a fully zoomed phone rotates.
+    this.village.zoom = Math.max(
+      this.village.zoom,
+      17.92 / this.villageDistance,
+    );
     const trip = this.trip;
     if (trip) {
       trip.t += dt / trip.duration;

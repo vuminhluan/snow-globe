@@ -1,22 +1,23 @@
 import * as T from "three";
 import { bake, ball, group, shape, snow } from "./model.ts";
+import { foxDen } from "./layout.ts";
 
 const ginger = "#ed6b28",
   cream = "#fff0d3",
   ink = "#392635";
 const { smoothstep: ease } = T.MathUtils;
 
-// A narrow ridge follows the shore between the lane and the existing drifts.
+// Pads follow a short curved path across the clearing.
 function tracks(scene: T.Scene) {
   const trail = group(scene);
   trail.name = "Paw prints";
   const pad = new T.CircleGeometry(1, 12);
   for (let i = 0; i < 5; i++) {
     const t = i / 4;
-    const x = 4.11 - 1.52 * t,
-      z = 10.23 + 0.26 * (1 - t) ** 2 + (i % 2 ? 0.082 : -0.082);
+    const x = foxDen[0] + 3.45 - 2.28 * t,
+      z = foxDen[1] + 0.98 + 0.81 * (1 - t) ** 2 + (i % 2 ? 0.082 : -0.082);
     const step = group(trail, x, 0.205, z);
-    step.rotation.y = Math.PI - 0.3 * (1 - t) + (i % 2 ? -0.12 : 0.12);
+    step.rotation.y = Math.PI - 0.58 * (1 - t) + (i % 2 ? -0.12 : 0.12);
     ball(step, 0, -0.126, 0, 0.5, 0.13, 0.39, snow);
     function imprint(dx: number, dz: number, w: number, d: number) {
       const oval = shape(step, pad, "#7485a7", dx, 0.01, dz);
@@ -32,7 +33,7 @@ function tracks(scene: T.Scene) {
 }
 
 function shrub(scene: T.Scene) {
-  const bush = group(scene, 1.22, 0, 10.15);
+  const bush = group(scene, foxDen[0], 0, foxDen[1]);
   bush.name = "Snowy shrub";
   return [-1, 1].map((s) => {
     const side = group(bush);
@@ -66,7 +67,7 @@ function shrub(scene: T.Scene) {
 }
 
 function foxHead(scene: T.Scene) {
-  const head = group(scene, 1.22, 0, 10.02);
+  const head = group(scene, foxDen[0], 0, foxDen[1] - 0.13);
   head.name = "Fox head";
   head.visible = false;
   const face = group(head);
@@ -113,8 +114,9 @@ function foxHead(scene: T.Scene) {
 }
 
 function brush(scene: T.Scene) {
-  const tail = group(scene, 1.96, 0.35, 10.52);
-  tail.rotation.y = Math.PI;
+  const tail = group(scene, foxDen[0] - 0.13, 0.42, foxDen[1] + 0.92);
+  tail.rotation.y = 1.06;
+  tail.scale.setScalar(1.35);
   tail.name = "Fox tail";
   // The brush curls upward at its tip, with a narrow cream band.
   const profile = [
@@ -146,7 +148,7 @@ function brush(scene: T.Scene) {
   return tail;
 }
 
-export function foxByLake(scene: T.Scene, rustle: () => void) {
+export function foxByCafe(scene: T.Scene, rustle: () => void) {
   tracks(scene);
   const sides = shrub(scene);
   const { head, eyes } = foxHead(scene);
@@ -162,16 +164,26 @@ export function foxByLake(scene: T.Scene, rustle: () => void) {
       rustle();
     },
   };
-  return (time: number, dt: number) => {
+  return (time: number, dt: number, visitor?: T.Vector3) => {
     age += dt;
     const peek = ease(age, 0.09, 0.66) * (1 - ease(age, 1.83, 2.43));
     const tilt = ease(age, 0.64, 1.07) * (1 - ease(age, 1.49, 1.91));
     tail.rotation.z = 0.038 * Math.sin(time * 2.23) - 0.18 * peek;
     head.visible = peek > 0;
     head.position.y = 0.11 + 1.07 * peek;
-    head.rotation.y = 0.12 - 0.31 * peek;
-    head.rotation.z = 0.29 * tilt;
-    head.rotation.x = 0.29 * (1 - peek) - 0.065 * peek;
+    if (head.visible) {
+      const dx = visitor ? visitor.x - head.position.x : 0;
+      const dz = visitor ? visitor.z - head.position.z : 1;
+      const lift = visitor
+        ? Math.atan2(visitor.y - head.position.y, Math.hypot(dx, dz))
+        : 0.32;
+      head.rotation.set(
+        0.29 * (1 - peek) - Math.min(0.91, lift) * peek,
+        Math.atan2(dx, dz) + 0.32 * (1 - peek),
+        0.29 * tilt,
+        "YXZ",
+      );
+    }
     eyes.scale.y = 0.12 + 0.88 * ease(Math.abs(age - 1.327), 0, 0.085);
     const part = ease(age, 0, 0.44) * (1 - ease(age, 2, 2.5));
     sides.forEach((branch, i) => {

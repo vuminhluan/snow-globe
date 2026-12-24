@@ -49,7 +49,8 @@ export function snowFriend(
   const bubble = grumble(friend);
   const ease = T.MathUtils.smoothstep;
   let outfit = 0,
-    last = -1,
+    bounce = 1,
+    turns = 0,
     wave = 0,
     clicks: number[] = [],
     collapse = Infinity;
@@ -76,17 +77,19 @@ export function snowFriend(
         }
         return;
       }
-      const choices = [0, 1, 2, 3].filter((n) => n !== last && n !== outfit);
-      last = choices[Math.floor(Math.random() * choices.length)];
-      wave = last === 3 ? 2.25 : 0;
+      // Include a wave between changes, and let every outfit get a turn.
+      wave = ++turns % 3 === 0 ? 2.25 : 0;
       if (!wave) {
-        outfit = last;
+        outfit = (outfit + 1) % outfits.length;
+        bounce = 0;
         dress();
       }
     },
   };
   return (_: number, dt: number) => {
     if (collapse !== Infinity && collapse >= 1.41) return;
+    bounce = Math.min(1, bounce + dt / 0.36);
+    friend.position.y = 0.115 * Math.sin(Math.PI * bounce);
     wave = Math.max(0, wave - dt);
     const swing = Math.sin((2.25 - wave) * 11) * Math.min(1, wave * 3);
     arm.rotation.z = swing * 0.61;

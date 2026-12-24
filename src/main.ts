@@ -118,7 +118,6 @@ try {
     );
   get("exit").onclick = get("village").onclick = () => world.go("village");
   get("tree").onclick = () => world.go("inside", "tree");
-  get("lake").onclick = () => world.go("inside", "lake");
   document.addEventListener("keydown", (e) => {
     if (
       e.key === "Escape" &&

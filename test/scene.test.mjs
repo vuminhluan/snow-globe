@@ -8,6 +8,8 @@ import { surprises } from "../src/surprises.ts";
 import { cardAnchors } from "../src/layout.ts";
 import { detailLevels } from "../src/model.ts";
 import { VillageAudio } from "../src/audio.ts";
+import { snowFriend } from "../src/snowman.ts";
+import { underIce } from "../src/penguin.ts";
 import { flyby } from "../src/winter.ts";
 
 // Keep real geometry, bounds, LOD and raycasting. Skip rasterization in Node.
@@ -17,7 +19,7 @@ const drawing = new Proxy(
   { createRadialGradient: () => ({ addColorStop: noop }) },
   { get: (ctx, key) => ctx[key] ?? noop },
 );
-const lenses = { tree: { style: {} }, lake: { style: {} } };
+const lenses = { tree: { style: {} } };
 globalThis.document = {
   createElement: () => ({ getContext: () => drawing }),
   getElementById: (id) => lenses[id],
@@ -97,21 +99,17 @@ for (const [w, h, touch] of [
   [844, 390, true],
 ]) {
   test(
-    w + "×" + h + " keeps both lenses clear of the facing card and each other",
+    w + "×" + h + " keeps the sole tree lens clear of the facing card",
     () => {
       const { rig, project, frame } = setup(w, h, touch);
       for (const [i, { angle }] of cardAnchors.entries()) {
         rig.rotate((rig.camera.rotation.y - angle) / 0.004, 0);
         frame();
         const { clientX, clientY } = project(byKind("card")[i], [0, 0, 0]);
-        const [a, b] = Object.values(lenses).map((l) =>
-          l.style.transform.match(/-?\d+(?=px)/g).map(Number),
-        );
-        assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) >= 54);
-        for (const [x, y] of [a, b])
-          assert.ok(
-            Math.max(Math.abs(x - clientX), Math.abs(y - clientY)) > 30,
-          );
+        const [x, y] = lenses.tree.style.transform
+          .match(/-?\d+(?=px)/g)
+          .map(Number);
+        assert.ok(Math.max(Math.abs(x - clientX), Math.abs(y - clientY)) > 30);
       }
     },
   );
@@ -199,24 +197,43 @@ for (const [w, h, touch] of [
     },
   );
 }
-test("shaking a lakeside pine sheds clumps and restores its snow", () => {
+test("firs shed only existing snow from the bottom up, returning over 13.5s", () => {
   const { tap } = setup(390, 844, true);
   const tree = byKind("pine").find((o) => o.position.z === 11.85);
+  const layers = tree.children[1].children;
+  const falling = () => tree.children.slice(2).filter((o) => o.visible);
   assert.equal(tap(tree, [0, 0.6, 0]), "pine");
-  model.update(0.5, 0.5, false, false);
-  assert.ok(tree.children[1].scale.x < 1);
-  assert.ok(tree.children.slice(2).some((o) => o.visible));
-  model.update(8, 7.5, false, false);
-  assert.equal(tree.children[1].scale.x, 1);
-  assert.ok(tree.children.slice(2).every((o) => !o.visible));
+  model.update(0, 0.13, false, false);
+  assert.ok(layers[0].scale.x < 1 && layers[1].scale.x === 1);
+  assert.equal(falling().length, 4);
+  model.update(0, 1.32, false, false);
+  assert.ok(layers.every((o) => !o.visible));
+  tree.userData.action.activate();
+  model.update(0, 0.13, false, false);
+  assert.equal(falling().length, 0);
+  assert.ok(Math.abs(tree.rotation.z) > 0.04);
+  model.update(0, 1.35, false, false);
+  assert.deepEqual(
+    layers.map((o) => o.visible),
+    [true, false, false],
+  );
+  tree.userData.action.activate();
+  model.update(0, 0.125, false, false);
+  assert.equal(falling().length, 1);
+  model.update(0, 0.35, false, false);
+  assert.equal(falling().length, 0);
+  model.update(0, 7.5, false, false);
+  assert.ok(layers.every((o) => o.visible && o.scale.x < 1));
+  model.update(0, 6, false, false);
+  assert.ok(layers.every((o) => o.visible && o.scale.x === 1));
 });
 test("the flyby cues once and the music box cycles even while muted", () => {
   const music = new VillageAudio();
-  for (const n of [1, 2, 0, 1]) {
+  for (const n of [1, 2, 3, 0, 1]) {
     music.ring("music");
     assert.equal(music.track, n);
   }
-  for (let i = 0; i < 132; i++) model.update(i / 6, 1 / 6, false, false);
+  for (let i = 0; i < 70; i++) model.update(i / 6, 1 / 6, false, false);
   const [team] = byKind("sleigh");
   const parcels = scene.children.filter((o) => o.name === "Flying parcel");
   assert.equal(parcels.length, 3);
@@ -234,8 +251,8 @@ test("the flyby cues once and the music box cycles even while muted", () => {
   model.update(0, 15, false, false);
   assert.ok(!team.visible);
   assert.deepEqual(
-    sounds.filter((s) => s !== "chuckle"),
-    ["sleigh", "release"],
+    sounds.filter((s) => ["bell", "release"].includes(s)),
+    ["bell", "release"],
   );
   assert.ok(sounds.filter((s) => s === "chuckle").length <= 1);
 });
@@ -302,10 +319,14 @@ test("three independent cups and fallen objects reset only on a fresh visit", ()
   assert.equal(left.visible, false);
   assert.equal(middle.visible, true);
   assert.equal(right.visible, true);
-  model.update(0, 0.99, false, true);
+  rig.go("village");
+  frame();
+  model.update(0, 0.49, false, false);
   assert.equal(shatters(), 0);
-  model.update(0, 0.02, false, true);
+  model.update(0, 0.01, false, false);
   assert.equal(shatters(), 1);
+  rig.go("inside", "cafe");
+  frame();
   assert.equal(tap(right), "cup");
   model.update(0, 3, false, true);
   assert.equal(shatters(), 1);
@@ -421,6 +442,7 @@ for (const [w, h, touch] of [
         sounds.filter((s) => s === "penguin"),
         ["penguin"],
       );
+      assert.equal(sounds.filter((s) => s === "dive").length, 1);
       assert.ok(left < -0.8);
       assert.equal(bird.visible, false);
       assert.equal(bird.position.x, far.position.x);
@@ -558,23 +580,12 @@ test("the sleigh enters the cloud at full size, reindeer first, leaving a short 
   const core = new T.Vector3(3.28, 2.82, 2.54);
   let elapsed = 0;
   const at = (age) => {
-    update(18.6 + age - elapsed);
-    elapsed = 18.6 + age;
+    update(19.62 + age - elapsed);
+    elapsed = 19.62 + age;
     sky.updateMatrixWorld();
   };
-  at(19);
-  assert.ok(!cloud.visible);
-  const scale = team.scale.clone();
-  const altitude = team.position.y;
-  for (const [name, entry] of [
-    ["Lead reindeer", 24.38],
-    ["Rear reindeer", 25.19],
-    ["Santa and sleigh", 26],
-  ]) {
-    const part = team.getObjectByName(name);
-    at(entry - 0.001);
-    assert.ok(part.visible && team.visible && cloud.visible);
-    assert.deepEqual(team.scale, scale);
+  function enclosed(part) {
+    const name = part.name;
     // Every vertex is inside the opaque ellipsoid before culling, so
     // turning the camera cannot expose the disappearing section.
     let count = 0;
@@ -595,6 +606,38 @@ test("the sleigh enters the cloud at full size, reindeer first, leaving a short 
       }
     });
     assert.ok(count > 0);
+  }
+  at(-4);
+  assert.ok(cloud.visible && !team.visible);
+  const start = cloud.position.clone();
+  for (const [age, count] of [
+    [-1.61, 1],
+    [-0.8, 2],
+    [0.01, 3],
+  ]) {
+    at(age);
+    assert.equal(team.children.filter((c) => c.visible).length, count);
+    assert.equal(team.scale.x, 1.26);
+    enclosed(
+      team.getObjectByName(
+        ["Lead reindeer", "Rear reindeer", "Santa and sleigh"][count - 1],
+      ),
+    );
+  }
+  at(19);
+  assert.ok(cloud.visible && cloud.position.distanceTo(start) > 0.1);
+  const scale = team.scale.clone();
+  const altitude = team.position.y;
+  for (const [name, entry] of [
+    ["Lead reindeer", 24.38],
+    ["Rear reindeer", 25.19],
+    ["Santa and sleigh", 26],
+  ]) {
+    const part = team.getObjectByName(name);
+    at(entry - 0.001);
+    assert.ok(part.visible && team.visible && cloud.visible);
+    assert.deepEqual(team.scale, scale);
+    enclosed(part);
     at(entry + 0.001);
     assert.equal(part.visible, false);
   }
@@ -607,7 +650,7 @@ test("the sleigh enters the cloud at full size, reindeer first, leaving a short 
   at(27.6);
   assert.ok(energy() < before);
   at(28.4);
-  assert.ok(!cloud.visible && !trail.visible);
+  assert.ok(cloud.visible && !trail.visible);
 });
 
 test("only released gifts rustle and a flyby can have zero or one laugh", () => {
@@ -631,12 +674,12 @@ test("only released gifts rustle and a flyby can have zero or one laugh", () => 
     activate();
     update(2);
     activate();
-    update(21.2);
+    update(22.3);
     activate(); // Sack has reached the cloud.
     update(3);
     activate(); // No team in the sky.
     assert.deepEqual(cues, [
-      "sleigh",
+      "bell",
       "release",
       ...(laugh ? ["chuckle"] : []),
       "release",
@@ -655,15 +698,12 @@ const views = [
 ];
 for (const [w, h, touch] of views) {
   test(
-    w +
-      "×" +
-      h +
-      " reaches each new discovery from the village and the fox from shore",
+    w + "×" + h + " reaches the cottage lane and the fox beside the café",
     () => {
       const { tap, rig, frame } = setup(w, h, touch);
       const [tail] = byKind("fox");
-      const targets = [...byKind("lantern"), ...byKind("bell"), tail];
-      assert.equal(targets.length, 5);
+      const targets = [...byKind("gnome"), tail];
+      assert.equal(targets.length, 2);
       // Probe each hit area without consuming the per-visit state.
       for (const obj of targets) {
         const action = obj.userData.action;
@@ -671,16 +711,22 @@ for (const [w, h, touch] of views) {
         const trigger = action.activate;
         action.activate = () => hits++;
         try {
+          tap(obj, [0, obj.userData.hitHeight, 0]);
+          assert.equal(hits, 1, obj.name);
+          if (obj === tail) {
+            const unit = h / (0.91 * Math.max(56, 55 / (w / h)));
+            rig.pan(5 * unit, 15 * unit, h);
+            rig.scale(-1.5);
+            frame();
+          }
           for (const dx of [-6, 0, 6]) {
             tap(obj, [0, obj.userData.hitHeight, 0], dx);
           }
-          assert.equal(hits, 3, obj.name);
+          assert.equal(hits, 4, obj.name);
         } finally {
           action.activate = trigger;
         }
       }
-      rig.go("inside", "lake");
-      frame();
       const head = scene.getObjectByName("Fox head");
       const shrub = scene.getObjectByName("Snowy shrub");
       const rustles = () => sounds.filter((s) => s === "fox").length;
@@ -701,47 +747,122 @@ for (const [w, h, touch] of views) {
   );
 }
 
-test("the bow uncovers a swinging bell and the three lanterns stay lit across views", () => {
+test("ribbon reveals the bell once and the garden keeper remains uncovered", () => {
   const { tap, rig, frame } = setup(390, 844, true);
-  const [bank] = byKind("bell");
-  const bell = bank.getObjectByName("Brass bell");
+  const [bell] = byKind("bell");
+  const [keeper] = byKind("gnome");
   const rings = () => sounds.filter((s) => s === "bell").length;
+  const before = rings();
+  assert.equal(byKind("lantern").length, 0);
+  assert.equal(byKind("cottage").length, 12);
   assert.ok(!bell.visible);
-  assert.equal(tap(bank, [0, 1.42, 0]), undefined);
+  const tree = bell.parent.parent.parent;
+  assert.equal(tap(tree, [0, 0.77, 0]), "pine");
   model.update(1, 1, false, false);
   frame();
-  assert.equal(rings(), 0);
+  assert.equal(rings(), before);
   assert.ok(bell.visible);
-  assert.equal(tap(bank, [0, 0.8, 0]), undefined);
+  tap(bell, [0, -0.63, 0], -6);
   model.update(1.1, 0.1, false, false);
   assert.ok(bell.rotation.z > 0.1);
-  assert.equal(rings(), 1);
-  const lamps = byKind("lantern");
-  for (const obj of [lamps[1], lamps[0], lamps[2]]) {
-    assert.ok(!obj.userData.inactive);
-    assert.equal(tap(obj, [0, 0.73, 0]), undefined);
-    assert.ok(obj.userData.inactive);
-  }
-  rig.go("inside", "lake");
+  assert.equal(rings(), before + 1);
+  tap(keeper, [0, 1.6, 0]);
+  assert.ok(keeper.userData.inactive);
+  rig.go("inside", "cafe");
   frame();
-  model.update(9, 7.9, false, false);
+  model.update(16, 15, false, true);
   rig.go("village");
   frame();
   assert.ok(bell.visible && bell.rotation.z === 0);
-  tap(bank, [0, 0.8, 0]);
-  assert.equal(rings(), 2);
-  for (const obj of lamps) {
-    tap(obj, [0, 0.73, 0]);
-    let pools = 0;
-    obj.traverseVisible((o) => {
-      if (o.geometry?.type === "PlaneGeometry") {
-        assert.ok(
-          o.material.opacity > 0.8 && o.geometry.parameters.width > 3.1,
-        );
-        pools++;
-      }
-    });
-    assert.equal(pools, 1);
-    assert.ok(obj.userData.inactive);
-  }
+  const count = rings();
+  tap(bell, [0, -0.63, 0]);
+  assert.equal(rings(), count + 1);
+  assert.ok(keeper.userData.inactive);
+  assert.ok(keeper.children.slice(1).every((o) => o.scale.y < 0.15));
 });
+
+test("slow taps cycle six hats, keeping the carrot and the face in each", (t) => {
+  const friend = new T.Group();
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  const tick = snowFriend(friend, noop);
+  const hats = friend.children.filter((o) => o.position.y === 1.5);
+  const head = friend.children.find((o) => o.position.y === 1.28);
+  assert.equal(hats.length, 6);
+  const worn = () => hats.findIndex((o) => o.visible);
+  const seen = new Set([worn()]);
+  for (let i = 0; i < 8; i++) {
+    now += 1000;
+    const last = worn();
+    friend.userData.action.activate();
+    tick(0, 0.18);
+    if (last !== worn()) {
+      assert.ok(friend.position.y > 0.1);
+      assert.equal(worn(), (last + 1) % 6);
+    }
+    tick(0, 0.82);
+    assert.equal(hats.filter((o) => o.visible).length, 1);
+    seen.add(worn());
+    assert.ok(head.visible);
+    const tip = new T.Vector3(0, 1.27, 1);
+    friend.rotation.y += 0.5;
+    friend.updateMatrixWorld();
+    const ray = new T.Raycaster(
+      friend.localToWorld(tip),
+      new T.Vector3(0, 0, -1).transformDirection(friend.matrixWorld),
+    );
+    const meshes = [];
+    friend.traverseVisible((o) => {
+      if (o.isMesh) meshes.push(o);
+    });
+    const hit = ray.intersectObjects(meshes, false)[0];
+    assert.ok(friend.worldToLocal(hit.point).z > 0.4);
+  }
+  assert.equal(seen.size, 6);
+});
+
+test("a single blue shadow crosses with a moving tail, followed by quiet ice", () => {
+  const ice = new T.MeshStandardMaterial();
+  const tick = underIce(ice);
+  const shader = {
+    uniforms: {},
+    vertexShader: T.ShaderLib.standard.vertexShader,
+    fragmentShader: T.ShaderLib.standard.fragmentShader,
+  };
+  ice.onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /lakePoint = position/);
+  assert.match(shader.fragmentShader, /float shade = max/);
+  const [first, second] = shader.uniforms.shoal.value;
+  tick(1, 1);
+  assert.ok(first.x < -1);
+  tick(9, 8);
+  assert.ok(Math.abs(first.x) < 0.2 && second.x > 1);
+  const tail = first.w;
+  tick(9.3, 0.3);
+  assert.notEqual(first.w, tail);
+  tick(14, 4.7);
+  assert.ok(first.x > 1);
+  tick(16, 2);
+  tick(25, 9);
+  assert.ok(Math.abs(first.x) > 1 && Math.abs(second.x) > 1);
+});
+
+for (const [w, h, touch] of views) {
+  test(
+    w + "×" + h + " can zoom and pan to both openings without a lake marker",
+    () => {
+      const { rig, frame, project } = setup(w, h, touch);
+      const [lake] = byKind("lake");
+      rig.pan(0, (-14 * h) / (0.91 * Math.max(56, 55 / (w / h))), h);
+      rig.scale(-3);
+      frame();
+      for (const o of lake.children.filter((o) => o.name === "Ice opening")) {
+        for (const x of [-0.6, 0.6]) project(o, [x, 0, 0]);
+      }
+      assert.equal(rig.mode, "village");
+      rig.camera.aspect = h / w;
+      frame();
+      assert.ok(rig.camera.matrixWorld.elements.every(Number.isFinite));
+    },
+  );
+}

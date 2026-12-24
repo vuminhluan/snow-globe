@@ -161,7 +161,70 @@ function chick(root: T.Group) {
   return { pivot, head, eyes, brows, wings };
 }
 
-export function lakeVisitor(ice: T.Group, call: () => void) {
+// Composite the soft shadows into the ice before lighting, below skate marks
+// and reflections. The two silhouettes share a crossing but have distinct tails.
+export function underIce(surface: T.MeshStandardMaterial) {
+  const shoal = [new T.Vector4(), new T.Vector4()];
+  surface.onBeforeCompile = (shader) => {
+    shader.uniforms.shoal = { value: shoal };
+    shader.vertexShader =
+      "varying vec2 lakePoint;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n lakePoint = position.xy;",
+      );
+    shader.fragmentShader =
+      `
+      varying vec2 lakePoint;
+      uniform vec4 shoal[2];
+      float shadowAt(vec2 p, vec4 fish) {
+        vec2 q = (p - fish.xy) * vec2(6., 3.8);
+        q.x *= fish.z;
+        float body = length(q / vec2(.54, .19));
+        float tail = clamp((-q.x - .32) / .4, 0., 1.);
+        q.y -= fish.w * tail * tail;
+        float fin = max(abs(q.x + .55) / .22, abs(q.y) / (.05 + .14 * tail));
+        return 1. - smoothstep(.52, 1.32, min(body, fin));
+      }
+    ` +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+      #include <color_fragment>
+      float shade = max(shadowAt(lakePoint, shoal[0]), shadowAt(lakePoint, shoal[1]));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.021,.09,.21),
+        .46 * shade * (1. - smoothstep(.62, .95, length(lakePoint))));
+    `,
+      );
+  };
+  let age = -5,
+    direction = 1,
+    pair = false,
+    lane = -0.23;
+  return (time: number, dt: number) => {
+    age += dt;
+    if (age > 10) {
+      age = -10 - Math.random() * 17;
+      direction = Math.random() > 0.5 ? 1 : -1;
+      pair = Math.random() < 0.4;
+      lane = Math.random() * 0.62 - 0.31;
+    }
+    shoal.forEach((fish, i) => {
+      const t = (age - i * 1.36) / 8.5;
+      fish.set(
+        i && !pair ? 2 : direction * (t * 2.24 - 1.12),
+        lane + i * 0.21 + 0.082 * Math.sin(5 * t + i),
+        direction * (1 + i * 0.28),
+        0.147 * Math.sin(time * 5.7 + i),
+      );
+    });
+  };
+}
+
+export function lakeVisitor(
+  ice: T.Group,
+  call: (cue: "penguin" | "surface" | "dive") => void,
+) {
   const near = opening(ice, 0.39, 0.55, 0.525);
   const far = opening(ice, 1.03, -2.36, 0.608);
   const drops = Array.from({ length: 10 }, (_, i) =>
@@ -204,10 +267,12 @@ export function lakeVisitor(ice: T.Group, call: () => void) {
       if (!bird.visible || dive > 0 || taps >= 2) return;
       taps++;
       reaction = taps === 1 ? 1.25 : 0.6;
-      if (taps === 1) call();
+      if (taps === 1) call("penguin");
     },
   };
   return (time: number, dt: number) => {
+    if (age < 0.25 && age + dt >= 0.25) call("surface");
+    if (progress >= 1 && dive < 0.3 && dive + dt >= 0.3) call("dive");
     age += dt;
     reaction = Math.max(0, reaction - dt);
     if (progress >= 1) dive += dt;

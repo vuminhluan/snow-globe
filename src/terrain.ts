@@ -2,8 +2,8 @@ import * as T from "three";
 import {
   friends,
   approaches,
-  bellDrift,
-  lanterns,
+  foxDen,
+  gnome,
   lanes,
   nearestPoint,
   shrubs,
@@ -109,7 +109,7 @@ function groundMap() {
   for (const [x, z, r] of pines) pool(x, z, r * 0.78, "#394569cd");
   for (const [x, z] of [...benches, ...friends, ...lamps])
     pool(x, z, 1.38, "#33406baa");
-  for (const [x, z] of [...lanterns, bellDrift]) pool(x, z, 0.88, "#42426c99");
+  for (const [x, z] of [gnome, foxDen]) pool(x, z, 0.88, "#42426c99");
   pool(0, -1, 5.8, "#35375ce3");
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;

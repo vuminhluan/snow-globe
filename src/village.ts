@@ -1,14 +1,16 @@
-import { hiddenBell, lightLane } from "./lane.ts";
-import { foxByLake } from "./fox.ts";
+import { gardenKeeper } from "./lane.ts";
+import { foxByCafe } from "./fox.ts";
 import { snowFriend } from "./snowman.ts";
 import { surprises } from "./surprises.ts";
-import { lakeVisitor } from "./penguin.ts";
+import { lakeVisitor, underIce } from "./penguin.ts";
 import { flyby, snowyPine } from "./winter.ts";
 import { makeCafe } from "./cafe.ts";
 import { hangingCards } from "./cards.ts";
 import * as T from "three";
 import { chimneySmoke } from "./smoke.ts";
 import {
+  cottageStyle,
+  bellFir,
   cottageWidth,
   cottageDepth,
   cafe,
@@ -47,6 +49,8 @@ export type Item =
   | "paper"
   | "cup"
   | "gift"
+  | "dive"
+  | "surface"
   | "penguin"
   | "pine"
   | "music"
@@ -60,7 +64,7 @@ export type Interaction =
   | { kind: "card"; index: number }
   | { kind: "cafe" }
   | {
-      kind: Item | "lantern";
+      kind: Item | "gnome";
       activate: () => void;
     };
 
@@ -206,17 +210,10 @@ export function makeVillage(
   ticks.push(wind);
   for (const [x, z, size] of pines) {
     if (Math.hypot(x, z) > 21.5) continue;
-    if ([11.85, 6.75, -5.35, 18.6].includes(z)) {
-      ticks.push(snowyPine(scene, x, z, size));
-      continue;
-    }
-    const g = prototype.clone();
-    scene.add(g);
-    g.position.set(x, 0, z);
-    g.scale.setScalar(size);
-    ticks.push((t) => {
-      g.rotation.z = 0.016 * Math.sin(t * 0.78 + x + z);
-    });
+    const hasBell = x === bellFir[0] && z === bellFir[1];
+    ticks.push(
+      snowyPine(scene, x, z, size, hasBell ? () => play("bell") : undefined),
+    );
   }
   // Distant trees extend the horizon only from eye height.
   const horizon = group(scene);
@@ -248,15 +245,20 @@ export function makeVillage(
   const addSmoke = chimneySmoke(scene, houses.length - 1);
   houses.forEach(([x, z, yaw], i) => {
     if (i === cafe.index) return;
+    const style = cottageStyle(i);
     const home = group(scene, x, 0, z);
     home.rotation.y = yaw;
     home.scale.set(
       cottageWidth(i),
-      2.49 + 0.14 * ((i * 3) % 5),
+      2.49 + 0.14 * ((style * 3) % 5),
       cottageDepth(i),
     );
     const building = group(home);
-    const chimney = cottageModel(building, illumination(home, "cottage", i), i);
+    const chimney = cottageModel(
+      building,
+      illumination(home, "cottage", style),
+      style,
+    );
     const smoke = addSmoke(home, i, chimney.position.y);
     interactive(chimney, "chimney", smoke.activate);
     ticks.push(smoke.update);
@@ -284,6 +286,7 @@ export function makeVillage(
       emissive: "#65d8ff",
     }),
   );
+  ticks.push(underIce(surface.material as T.MeshStandardMaterial));
   surface.rotation.x = -Math.PI / 2;
   surface.scale.set(lake.rx, lake.rz, 1);
   for (const [x, z, w] of [
@@ -313,12 +316,9 @@ export function makeVillage(
     }
   }
   bake(marks);
-  ticks.push(
-    hiddenBell(scene, () => play("bell")),
-    lightLane(scene, glow),
-  );
-  ticks.push(foxByLake(scene, () => play("fox")));
-  ticks.push(lakeVisitor(ice, () => play("penguin")));
+  ticks.push(gardenKeeper(scene));
+  const fox = foxByCafe(scene, () => play("fox"));
+  ticks.push(lakeVisitor(ice, play));
   let shimmer = 0;
   interactive(ice, "lake", () => (shimmer = 3));
   const sparkles = Array.from({ length: 48 }, (_, i) => {
@@ -353,9 +353,16 @@ export function makeVillage(
       horizon.visible = opacity > 0;
       beyond.material.opacity = distantTrees.opacity = opacity;
     },
-    update(t: number, dt: number, fixed: boolean, inCafe: boolean) {
+    update(
+      t: number,
+      dt: number,
+      fixed: boolean,
+      inCafe: boolean,
+      visitor?: T.Vector3,
+    ) {
       windowView(inCafe, dt);
-      flight(dt);
+      fox(t, dt, visitor);
+      flight(dt, visitor);
       cards(t, fixed);
       for (const tick of ticks) tick(t, dt);
     },

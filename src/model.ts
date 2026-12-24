@@ -794,11 +794,120 @@ function snowmanModel(p: T.Group) {
       0.025,
       coal,
     );
-  const outfits = [red, "#267681", "#201f25"].map((color, index) => {
+  const outfits = [
+    red,
+    "#267681",
+    "#201f25",
+    "#19754f",
+    "#2975bb",
+    "#d53338",
+  ].map((color, index) => {
     const clothes = group(torso);
     const cap = group(p, 0, 1.5, 0);
     const hatParts = group(cap, 0, -1.5);
-    if (index === 2) {
+    if (index >= 3) {
+      const holly = "#d62e38";
+      const striped = index === 4;
+      ball(clothes, 0, 1.06, 0.01, 0.304, 0.093, 0.3, color);
+      const end = group(clothes, 0.135, 0.874, 0.288);
+      end.rotation.z = 0.19;
+      block(end, 0, 0, 0, 0.135, 0.42, 0.076, color);
+      if (striped) {
+        cyl(clothes, 0, 1.06, 0.01, 0.309, 0.309, 0.043, snow, 32);
+        for (let j = 0; j < 4; j++)
+          block(end, 0, j * 0.105 - 0.16, 0, 0.14, 0.049, 0.08, snow, 0.007);
+      }
+      for (let j = -2; j <= 2; j++)
+        cyl(
+          end,
+          j * 0.026,
+          -0.23,
+          0,
+          0.009,
+          0.012,
+          0.067,
+          striped ? snow : color,
+        );
+      if (index === 3) {
+        ball(hatParts, 0, 1.56, 0.025, 0.262, 0.202, 0.265, holly);
+        line(
+          hatParts,
+          [
+            [0, 1.61, 0],
+            [0.15, 1.74, 0],
+            [0.34, 1.56, 0.02],
+          ],
+          0.098,
+          holly,
+        );
+        ball(hatParts, 0, 1.48, 0.023, 0.312, 0.075, 0.308, snow);
+        ball(hatParts, 0.352, 1.49, 0.035, 0.092, 0.1, 0.092, snow);
+      } else {
+        line(
+          hatParts,
+          [
+            [-0.29, 1.3, 0],
+            [-0.19, 1.51, 0],
+            [0, 1.58, 0],
+            [0.19, 1.51, 0],
+            [0.29, 1.3, 0],
+          ],
+          0.032,
+          striped ? color : holly,
+        );
+        for (const s of [-1, 1]) {
+          if (striped) {
+            ball(hatParts, s * 0.294, 1.31, 0.02, 0.118, 0.16, 0.143, color);
+            for (let j = 0; j < 16; j++) {
+              const a = (j * TAU) / 16;
+              ball(
+                hatParts,
+                s * 0.326,
+                1.31 + 0.13 * Math.cos(a),
+                0.02 + 0.115 * Math.sin(a),
+                0.048,
+                0.04,
+                0.04,
+                "#9ed6ef",
+              );
+            }
+          } else {
+            const antler = group(hatParts, 0, 0, 0);
+            antler.rotation.y = s > 0 ? 0 : Math.PI;
+            line(
+              antler,
+              [
+                [0.14, 1.55, 0],
+                [0.265, 1.71, 0],
+                [0.31, 1.92, 0],
+              ],
+              0.034,
+              walnut,
+            );
+            line(
+              antler,
+              [
+                [0.26, 1.71, 0],
+                [0.385, 1.76, 0],
+                [0.45, 1.85, 0],
+              ],
+              0.031,
+              walnut,
+            );
+            line(
+              antler,
+              [
+                [0.29, 1.82, 0],
+                [0.21, 1.88, 0],
+              ],
+              0.028,
+              walnut,
+            );
+            ball(antler, 0.17, 1.55, 0.026, 0.047, 0.047, 0.047, gold);
+          }
+        }
+      }
+    } else if (index === 2) {
       cyl(hatParts, 0, 1.5, 0, 0.36, 0.36, 0.068, color);
       cyl(hatParts, 0, 1.72, 0, 0.232, 0.24, 0.41, color);
       cyl(hatParts, 0, 1.58, 0, 0.243, 0.246, 0.087, red);

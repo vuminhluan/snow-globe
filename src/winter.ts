@@ -1,3 +1,4 @@
+import { hangingBell } from "./lane.ts";
 import * as T from "three";
 import {
   ball,
@@ -15,44 +16,79 @@ import {
   TAU,
 } from "./model.ts";
 
-export function snowyPine(scene: T.Scene, x: number, z: number, size: number) {
+export function snowyPine(
+  scene: T.Scene,
+  x: number,
+  z: number,
+  size: number,
+  ring?: () => void,
+) {
   const trunk = group(scene, x, 0, z);
   trunk.scale.setScalar(size);
   const canopy = group(trunk);
   const cover = group(trunk);
   pine(canopy, 0, 0, 1, cover);
   bake(canopy);
-  bake(cover);
-  const clumps = Array.from({ length: 10 }, () =>
-    ball(trunk, 0, 0, 0, 1, 1, 1, snow),
-  );
-  let age = 10;
+  const bell = ring && hangingBell(trunk, ring);
+  const ease = T.MathUtils.smoothstep;
+  const layers = cover.children.map((cap, i) => {
+    const mesh = cap as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>;
+    const powder = (mesh.material = mesh.material.clone());
+    powder.transparent = true;
+    cap.castShadow = false;
+    const flakes = Array.from({ length: 4 }, () => {
+      const clump = ball(trunk, 0, 0, 0, 1, 1, 1, snow);
+      clump.visible = clump.castShadow = false;
+      return clump;
+    });
+    return { cap, powder, flakes, delay: i * 0.19, amount: 1, shed: 0 };
+  });
+  let sway = 10,
+    age = 15,
+    revealed = false;
   trunk.userData.hitRadius = 19;
   trunk.userData.hitHeight = 0.7;
   trunk.userData.action = {
     kind: "pine",
     activate() {
+      sway = 0;
+      // Keep already released snow in flight, even on a second tap.
+      if (age < 1.4 || !layers.some((layer) => layer.cap.visible)) return;
       age = 0;
+      for (const layer of layers)
+        layer.shed = layer.cap.visible ? layer.amount : 0;
     },
   };
   return (t: number, dt: number) => {
+    sway += dt;
     age += dt;
-    const lost =
-      T.MathUtils.smoothstep(age, 0, 0.65) *
-      (1 - T.MathUtils.smoothstep(age, 3.5, 7));
-    cover.scale.set(1 - 0.16 * lost, 1, 1 - 0.16 * lost);
-    cover.position.y = -0.012 * lost;
     trunk.rotation.z =
       0.016 * Math.sin(t * 0.78 + x + z) +
-      0.22 * Math.sin(age * 8) * Math.exp(-age * 1.6);
-    clumps.forEach((c, i) => {
-      const a = age - i * 0.048;
-      const h = 0.48 + 0.36 * (i % 3) - 2.3 * a * a;
-      c.visible = a > 0 && h > 0;
-      if (!c.visible) return;
-      const r = 0.36 - 0.08 * (i % 3) + 0.45 * a;
-      c.position.set(r * Math.cos(i * 2.4), h, r * Math.sin(i * 2.4));
-      c.scale.setScalar((0.05 + 0.017 * (i % 3)) * Math.min(1, h * 6));
+      0.14 * Math.sin(sway * 8) * Math.exp(-sway * 1.8);
+    if (age >= 0.32 && layers[1].shed) revealed = true;
+    bell?.(dt, revealed);
+    layers.forEach((layer, i) => {
+      const { cap, delay, flakes, shed } = layer;
+      const a = age - delay;
+      const amount = (layer.amount =
+        shed * (1 - ease(a, 0, 0.22)) +
+        ease(age, 1.6 + i * 0.55, 12 + i * 0.75));
+      cap.visible = amount > 0.025;
+      layer.powder.opacity = Math.sqrt(amount);
+      const width = 0.96 + amount * 0.04;
+      cap.scale.set(width, 1, width);
+      cap.position.y = -0.018 * (1 - amount);
+      flakes.forEach((clump, j) => {
+        const fall = a - j * 0.035;
+        const h = 0.38 + i * 0.38 - (4.9 / size) * fall * fall;
+        clump.visible =
+          fall > 0 && h > 0 && shed > 0 && j < Math.ceil(4 * shed);
+        if (!clump.visible) return;
+        const r = 0.44 - i * 0.105 + 0.36 * fall;
+        const angle = j * 1.57 + i * 0.92;
+        clump.position.set(r * Math.cos(angle), h, r * Math.sin(angle));
+        clump.scale.setScalar(0.07 * Math.sqrt(shed) * Math.min(1, h * 8));
+      });
     });
   };
 }
@@ -226,22 +262,23 @@ function sleighModel(team: T.Group) {
 
 const circuit = 26;
 const lifetime = 2.25; // The last flecks linger just outside the cloud.
-function positionAt(p: T.Vector3, t: number) {
+function positionAt(p: T.Vector3, t: number, clock: number) {
   const a = TAU * ((t - 3.4) / circuit);
-  const climb = 2.9 * T.MathUtils.smoothstep(t, circuit - 6, circuit - 0.45);
-  p.set(15.8 * Math.sin(a), 14.1 + Math.sin(a * 2) + climb, 15.8 * Math.cos(a));
+  const distance = Math.min(Math.abs(t), Math.abs(circuit - t));
+  const climb = 2.9 * (1 - T.MathUtils.smoothstep(distance, 0.45, 6));
+  p.set(
+    15.8 * Math.sin(a) + 0.87 * Math.sin(clock * 0.16),
+    14.1 + Math.sin(a * 2) + climb + 0.24 * Math.sin(clock * 0.32),
+    15.8 * Math.cos(a) + 0.45 * Math.cos(clock * 0.21),
+  );
   return a;
 }
 
 // The opaque center completely encloses each rigid assembly before it
 // stops rendering. The puffs sit in world space, independent of the camera.
-function exitCloud(scene: T.Scene) {
+function driftingCloud(scene: T.Scene) {
   const bank = group(scene);
   bank.name = "Sleigh cloud";
-  const a = positionAt(bank.position, circuit);
-  bank.rotation.y = a;
-  bank.translateY(1.16);
-  bank.translateZ(0.54);
   const sphere = new T.SphereGeometry(1, 32, 22);
   const puff = (
     x: number,
@@ -264,13 +301,33 @@ function exitCloud(scene: T.Scene) {
   puff(0.41, 1.24, -0.17, 1.89, 1.82, 1.79, "#f2efff");
   bake(bank);
   bank.traverse((o) => (o.castShadow = o.receiveShadow = false));
-  bank.visible = false;
-  return (age: number) => {
-    const scale =
-      T.MathUtils.smoothstep(age, circuit - 6.2, circuit - 3.4) *
-      (1 - T.MathUtils.smoothstep(age, circuit + 0.32, circuit + 2));
-    bank.visible = scale > 0;
-    bank.scale.setScalar(scale);
+  const mesh = bank.children[0] as T.Mesh<
+    T.BufferGeometry,
+    T.MeshStandardMaterial
+  >;
+  const paint = (mesh.material = mesh.material.clone());
+  paint.emissive.set("#ffb443");
+  paint.transparent = true;
+  return (age: number, clock: number, visitor?: T.Vector3) => {
+    bank.rotation.y = positionAt(bank.position, 0, clock);
+    bank.translateY(1.16);
+    bank.translateZ(0.54);
+    // Keep a steep, zoomed-in view through the cloud usable. At flight
+    // boundaries the core stays opaque to mask the arriving assemblies.
+    const proximity = visitor
+      ? T.MathUtils.smoothstep(visitor.distanceTo(bank.position), 4, 18)
+      : 1;
+    const distance = Math.min(
+      Math.abs(age + 0.8),
+      Math.abs(age - circuit + 0.8),
+    );
+    // The bank is compact while the village is quiet. It expands well
+    // before the first antlers reach the edge of the opaque core.
+    paint.opacity =
+      1 - (1 - proximity) * T.MathUtils.smoothstep(distance, 2.6, 4.6) * 0.93;
+    bank.scale.setScalar(1 - 0.33 * T.MathUtils.smoothstep(distance, 2.6, 7));
+    paint.emissiveIntensity =
+      0.62 * (1 - T.MathUtils.smoothstep(distance, 0.72, 2.85));
   };
 }
 
@@ -312,13 +369,13 @@ function stardust(scene: T.Scene) {
   trail.visible = false;
   scene.add(trail);
   const p = new T.Vector3();
-  return (age: number) => {
+  return (age: number, clock: number) => {
     trail.visible = age > 0 && age < circuit + lifetime;
     if (!trail.visible) return;
     for (let i = 0; i < count; i++) {
       const life = (age + (i * lifetime) / count) % lifetime;
       const birth = age - life;
-      const a = positionAt(p, birth - 0.36);
+      const a = positionAt(p, birth - 0.36, clock - life);
       const spread = (0.24 + 0.36 * life) * Math.sin(17 * i);
       positions.setXYZ(
         i,
@@ -402,15 +459,16 @@ function parcels(scene: T.Scene, team: T.Group) {
 
 export function flyby(
   scene: T.Scene,
-  play: (cue: "sleigh" | "release" | "chuckle") => void,
+  play: (cue: "bell" | "release" | "chuckle") => void,
   random = Math.random,
 ) {
   const team = group(scene);
   const { lead, rear, sleigh } = sleighModel(team);
   const dust = stardust(scene);
   const drops = parcels(scene, team);
-  const cloud = exitCloud(scene);
-  let elapsed = -18;
+  const cloud = driftingCloud(scene);
+  let elapsed = -18,
+    clock = 0;
   let laughed = false;
   team.visible = false;
   team.userData.action = {
@@ -427,33 +485,34 @@ export function flyby(
   team.userData.hitHeight = 0.82;
   team.userData.hitRadius = 26;
   const ahead = new T.Vector3();
-  return (dt: number) => {
+  return (dt: number, visitor?: T.Vector3) => {
     const old = elapsed;
     elapsed += dt;
+    clock += dt;
     if (old < 0 && elapsed >= 0) {
       laughed = false;
-      play("sleigh");
+      play("bell");
     }
-    const age = elapsed - 0.6;
+    const age = elapsed - 1.62;
     if (age > circuit + lifetime) elapsed = -56 - random() * 28;
-    cloud(age);
+    cloud(age, clock, visitor);
     // Each section reaches the same patch of cloud at a different time.
-    lead.visible = age < circuit - 1.62;
-    rear.visible = age < circuit - 0.81;
-    sleigh.visible = age < circuit;
-    team.visible = age > 0 && sleigh.visible;
-    team.userData.inactive = age >= circuit - 0.52;
+    lead.visible = age >= -1.62 && age < circuit - 1.62;
+    rear.visible = age >= -0.81 && age < circuit - 0.81;
+    sleigh.visible = age >= 0 && age < circuit;
+    team.visible = age >= -1.62 && age < circuit;
+    team.userData.inactive = age < 0.52 || age >= circuit - 0.52;
     if (team.visible) {
-      const a = positionAt(team.position, age);
-      positionAt(ahead, age + 0.02);
+      const a = positionAt(team.position, age, clock);
+      positionAt(ahead, age + 0.02, clock);
       const incline = Math.atan2(
         ahead.y - team.position.y,
         (15.8 * TAU * 0.02) / circuit,
       );
       team.rotation.set(-0.115, a, incline, "YXZ");
-      team.scale.setScalar(1.26 * T.MathUtils.smoothstep(age, 0, 0.88));
+      team.scale.setScalar(1.26);
     }
-    dust(age);
+    dust(age, clock);
     drops.update(dt);
   };
 }

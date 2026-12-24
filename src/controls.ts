@@ -17,11 +17,10 @@ export function controls(
     if (o instanceof T.Mesh && !o.material.transparent) obstacles.push(o);
     if (o.userData.hitRadius) targets.push(o);
   });
-  const cards = targets.filter((o) => o.userData.action.kind === "card");
-  const markers = [
-    { button: document.getElementById("tree")!, at: new T.Vector3(0, 0, -1) },
-    { button: document.getElementById("lake")!, at: new T.Vector3(0, 0.3, 14) },
-  ];
+  const tree = {
+    button: document.getElementById("tree")!,
+    at: new T.Vector3(0, 0, -1),
+  };
   const screen = new T.Vector3();
   function update() {
     if (rig.mode !== "village") return;
@@ -29,23 +28,9 @@ export function controls(
       h = canvas.clientHeight;
     // Keep the tree lens on the near edge of the plaza as the village turns.
     // Its touch area must leave room for the card on the facing branch.
-    const [tree, lake] = markers;
-    screen.copy(lake.at).project(rig.camera);
     const edgeX = (x: number) => T.MathUtils.clamp(x, 27, w - 27);
     const edgeY = (y: number) =>
       T.MathUtils.clamp(y, 70, h - (h < 500 ? 65 : 112));
-    const lakeX = edgeX(((screen.x + 1) * w) / 2);
-    let lakeY = edgeY(((1 - screen.y) * h) / 2);
-    // A distant lens must not intercept a tap on the near side of the tree.
-    for (const card of cards) {
-      card.getWorldPosition(screen).project(rig.camera);
-      const cy = ((1 - screen.y) * h) / 2;
-      if (
-        Math.abs(lakeX - ((1 + screen.x) * w) / 2) < 42 &&
-        Math.abs(lakeY - cy) < 42
-      )
-        lakeY = edgeY(cy - 46);
-    }
     screen.copy(tree.at).project(rig.camera);
     const center = ((screen.x + 1) * w) / 2;
     const offset = Math.max(
@@ -54,21 +39,12 @@ export function controls(
     );
     let x = edgeX(center - offset);
     const y = edgeY(((1 - screen.y) * h) / 2 + offset * 0.48);
-    if (Math.hypot(x - lakeX, y - lakeY) < 60 || center - x < 40)
-      x = edgeX(center + offset);
-    if (Math.hypot(x - lakeX, y - lakeY) < 56)
-      x = lakeX + (lakeX > w / 2 ? -56 : 56);
+    if (center - x < 40) x = edgeX(center + offset);
     tree.button.style.transform =
       "translate(" +
       Math.round(x) +
       "px," +
       Math.round(y) +
-      "px) translate(-50%,-50%)";
-    lake.button.style.transform =
-      "translate(" +
-      Math.round(lakeX) +
-      "px," +
-      Math.round(lakeY) +
       "px) translate(-50%,-50%)";
   }
   function visible(o: T.Object3D | null) {
@@ -101,9 +77,9 @@ export function controls(
     )
       return;
     const touch = e.pointerType === "touch";
-    const behindTree =
-      touch && rig.mode === "village" && hit?.userData.action.kind === "pine";
-    if (rig.mode === "globe" || (hit?.userData.hitRadius && !behindTree))
+    const nearPine =
+      rig.mode === "village" && hit?.userData.action.kind === "pine";
+    if (rig.mode === "globe" || (hit?.userData.hitRadius && !nearPine))
       return hit;
     // Enlarge tiny silhouettes without picking through the tree or a wall.
     let nearest: T.Object3D | undefined;
@@ -128,7 +104,7 @@ export function controls(
       const score = facing
         ? d +
           22 * (1 - Math.cos(rig.camera.rotation.y - target.parent!.rotation.y))
-        : d + (touch && target.userData.action.kind === "pine" ? 9 : 0);
+        : d + (target.userData.action.kind === "pine" ? 9 : 0);
       if (
         score < best &&
         d < target.userData.hitRadius * (touch ? 1 : 0.6) &&
@@ -230,7 +206,7 @@ export function controls(
         case "penguin":
         case "bell":
         case "fox":
-        case "lantern":
+        case "gnome":
           return;
         default:
           play(action.kind);

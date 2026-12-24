@@ -12,33 +12,33 @@ const notes = [
   },
   {
     color: "#216d65",
-    greeting: "Dear night skater,",
-    text: "I found your mitten by the lake. It’s drying by our stove, right next to its twin. Come by after your last lap!",
-    sign: "Elsie, the knitter",
+    greeting: "Dear traveller,",
+    text: "Something the colour of autumn has been sleeping where the fir branches meet. I thought it was a fallen leaf, until it moved.",
+    sign: "— Elsie",
   },
   {
     color: "#38538f",
     greeting: "Dear friend,",
-    text: "A robin rode on my postbag all the way up the hill. I’ve drawn him here so he can go a little farther with you.",
-    sign: "Minh, the postman",
+    text: "Last night, a cloud above the rooftops caught a little golden light. Then came a familiar chime. My Christmas letters can wait a little longer, I think.",
+    sign: "— Minh",
   },
   {
     color: "#974565",
-    greeting: "To my first customer,",
-    text: "Dad says stars need five points. My little sister says six. I baked a tray of each. Will you come and settle it?",
-    sign: "Pip, the baker’s son",
+    greeting: "Dear friend,",
+    text: "Our garden keeper never complains about the cold. Even after last night's snowfall, all I could see was a tiny red point.",
+    sign: "— Pip",
   },
   {
     color: "#296980",
-    greeting: "Dear late walker,",
-    text: "I leave the lakeside lamps burning a little longer on Christmas Eve. I like seeing two rows of lights, one on the path and one in the ice.",
-    sign: "Rosa, the lamplighter",
+    greeting: "Dear night walker,",
+    text: "The lamps make little moons on the lake. Sometimes, between them, a shadow goes by. I've never seen it leave a footprint.",
+    sign: "— Rosa",
   },
   {
     color: "#ad512c",
     greeting: "To the quiet listener,",
-    text: "I tuned the chapel bells this morning. At midnight listen for the smallest one. My grandson gets to ring it for the first time.",
-    sign: "Otto, the bell keeper",
+    text: "I tied a red ribbon somewhere among the little firs. On very quiet evenings, I still wonder if I can hear it.",
+    sign: "— Otto",
   },
 ];
 
@@ -126,101 +126,73 @@ function drawing(index: number, cover: boolean) {
     pen.fill(
       new Path2D("M229 277C135 217 225 201 229 236C249 191 310 230 229 277"),
     );
-  } else if (index === 1) {
-    pen.translate(240, 210);
-    pen.rotate(0.27);
-    pen.translate(-240, -210);
-    pen.fillStyle = red;
-    pen.fill(new Path2D("M162 305L154 160C147 32 326 29 321 165L316 297Z"));
-    ellipse(157, 221, 34, 79, red, -0.63);
-    stroke("M174 309H309", accent, 60);
-    for (let i = 0; i < 6; i++) {
+  } else if (index === 1 || index === 5) {
+    const green = cover ? "#9cccac" : "#286956";
+    for (const side of [-1, 1]) {
       pen.save();
-      pen.translate(238, 178);
-      pen.rotate((i * Math.PI) / 3);
-      stroke("M0 0V-56M-12 -42L0 -29L12 -42", cream, 6);
+      pen.translate(240, 218);
+      pen.scale(side, 1);
+      stroke("M0 0Q98 -35 134 -124", green, 11);
+      for (let i = 0; i < 7; i++) {
+        pen.save();
+        pen.translate(22 + i * 16, -9 - i * 6 - i * i * 1.26);
+        pen.rotate(-i * 0.08);
+        stroke("M0 0l9 -48M0 0l50 1", green, 9);
+        stroke("M5 -31l4 -17M32 0h17", "#fffaf0", 5);
+        pen.restore();
+      }
       pen.restore();
     }
-    stroke("M184 259H304", golden, 9);
-    if (!cover) {
-      pen.setLineDash([3, 9]);
-      stroke("M170 309H314", cream, 6);
-      pen.setLineDash([]);
+    if (index === 1) {
+      pen.fillStyle = "#eb762f";
+      pen.fill(new Path2D("M156 314Q181 221 304 247Q253 343 156 314"));
+      stroke("M145 322L273 260M218 283L215 260M201 292L227 304", golden, 5);
+    } else {
+      stroke("M232 221Q235 298 174 319M249 221Q254 278 302 295", red, 19);
       stroke(
-        "M324 311C361 306 392 255 369 243C344 231 334 308 399 302",
-        accent,
-        5,
+        "M240 219C143 218 143 122 240 219C334 120 335 220 240 219",
+        red,
+        21,
       );
+      ellipse(240, 217, 20, 17, "#b63436");
     }
+  } else if (index === 2) {
+    for (const x of [140, 244, 334]) {
+      const y = x === 244 ? 208 : 240;
+      stroke(`M${x - 50} ${y + 44}l50 -43 50 43`, accent, 16);
+      stroke(`M${x - 52} ${y + 35}l52 -45 52 45`, "#fffefa", 11);
+      for (const w of [-17, 17]) ellipse(x + w, y + 57, 9, 15, golden);
+    }
+    ellipse(222, 138, 113, 28, golden);
+    for (const [x, y, r] of [
+      [160, 116, 39],
+      [223, 91, 59],
+      [286, 112, 42],
+    ])
+      ellipse(x, y, r + 15, r, "#fffdf6");
+    stroke("M298 144l33 -13M308 161l41 3M286 159l11 16", golden, 6);
   } else if (index === 3) {
-    pen.fillStyle = golden;
-    const star = new Path2D(
-      "M240 64L281 159L388 169L306 240L329 349L240 293L146 349L170 240L90 169L199 159Z",
-    );
-    pen.fill(star);
-    pen.strokeStyle = cream;
-    pen.lineWidth = 10;
-    pen.stroke(star);
-    for (const x of [213, 267]) ellipse(x, 202, 8, 10, ink);
-    stroke("M216 234Q240 256 264 234", ink, 8);
-    if (!cover) {
-      const six = new Path2D(
-        "M347 237L367 263L400 263L389 295L404 324L369 327L350 354L331 326L297 326L311 295L296 266L329 265Z",
-      );
-      pen.fillStyle = "#bd733d";
-      pen.fill(six);
-      pen.strokeStyle = cream;
-      pen.lineWidth = 6;
-      pen.stroke(six);
-      stroke(
-        "M331 294Q336 287 341 293M358 293Q363 286 368 293M343 306Q350 311 357 305",
-        ink,
-        4,
-      );
-    }
-  } else if (index === 4) {
-    stroke("M198 114Q240 22 282 114", golden, 12);
-    pen.fillStyle = golden;
-    pen.fill(new Path2D("M160 162H320L296 306H184Z"));
-    stroke("M240 163V302M148 159L240 97L332 159ZM165 308H315", accent, 18);
-    ellipse(240, 246, 28, 44, cream);
-    if (!cover) {
-      stroke("M107 328Q226 321 368 326M141 350L189 351M326 342H365", accent, 4);
-      stroke("M211 337L272 338M224 349L267 350M232 363H257", golden, 6);
-    }
-  } else if (index === 5) {
-    ellipse(240, 302, 36, 36, red);
-    pen.fillStyle = golden;
-    pen.fill(
-      new Path2D("M118 290C176 240 112 106 240 106C368 106 304 240 362 290Z"),
-    );
-    stroke("M122 287H358M162 246H317", cream, 14);
-    ellipse(201, 93, 50, 25, red, 0.4);
-    ellipse(279, 93, 50, 25, red, -0.4);
-    ellipse(240, 106, 23, 22, "#b63336");
-    if (!cover)
-      stroke(
-        "M110 204L80 194M112 232L75 244M364 201L395 187M368 232L402 238",
-        accent,
-        7,
-      );
+    for (let x = 120; x <= 360; x += 48)
+      stroke(`M${x} 245v-92l13 -20 13 20v90`, accent, 9);
+    stroke("M97 188H386", accent, 10);
+    ellipse(236, 269, 155, 59, "#b5cee5");
+    pen.fillStyle = red;
+    pen.fill(new Path2D("M190 267Q229 198 245 190L265 268Z"));
+    ellipse(227, 286, 157, 42, "#fffdf6", -0.06);
+    stroke("M142 306q65 -19 127 -8", "#cbddec", 5);
   } else {
-    stroke("M79 329 Q264 350 388 289M167 322L214 274M241 321L264 281", ink, 10);
-    ellipse(331, 236, 94, 26, ink, -0.46);
-    ellipse(238, 217, 118, 92, cream);
-    ellipse(186, 165, 76, 75, ink);
-    ellipse(174, 201, 74, 70, red);
-    ellipse(262, 203, 74, 42, "#a55e3c", 0.28);
-    ellipse(149, 145, 10, 10, cream);
-    stroke("M121 170L87 184L123 185", golden, 10);
-    ellipse(357, 316, 33, 12, "#418966", 0.4);
-    if (!cover) {
-      ellipse(314, 294, 25, 9, "#307662", 0.66);
-      ellipse(347, 281, 21, 9, "#439466", -0.91);
-      for (const x of [321, 339, 332])
-        ellipse(x, x === 332 ? 313 : 301, 9, 9, red);
-      ellipse(152, 144, 3, 3, "white");
+    ellipse(236, 253, 165, 74, cover ? "#72abbf" : "#a3cdda");
+    for (const x of [147, 324]) {
+      stroke(`M${x} 201v-93`, accent, 10);
+      ellipse(x, 110, 26, 32, golden);
+      ellipse(x, 108, 13, 24, cream);
+      stroke(`M${x - 27} 88l27 -24 27 24Z`, accent, 10);
+      ellipse(x, 243, 26, 18, golden);
+      for (let j = 0; j < 3; j++)
+        ellipse(x, 261 + 10 * j, 22 - j * 5, 3, cream);
     }
+    ellipse(235, 267, 43, 10, "#447f9b", -0.25);
+    stroke("M195 244l59 -5M222 290l53 -4", cream, 4);
   }
   return c;
 }
