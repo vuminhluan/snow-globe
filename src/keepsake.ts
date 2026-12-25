@@ -1,5 +1,6 @@
 import { awards, type Award } from "./achievements.ts";
 import { drawMedallion } from "./medallions.ts";
+import { publicAsset } from "./assets.ts";
 
 export const filename = "snowbound-village.png";
 export function drawKeepsake(
@@ -107,7 +108,7 @@ export function drawKeepsake(
 
 export async function createImage(earned: Award[]) {
   const globe = new Image();
-  globe.src = "/village-still.webp";
+  globe.src = publicAsset("village-still.webp");
   await Promise.all([
     globe.decode().catch(() => {}),
     document.fonts.load("600 104px Cormorant").catch(() => {}),

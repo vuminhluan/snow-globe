@@ -1,4 +1,5 @@
 import type { Item } from "./village.ts";
+import { publicAsset } from "./assets.ts";
 
 // The first three pitches of each harmony are the bass and two inner voices.
 // Each bar gives the harmony followed by eighth-note attacks in MIDI pitches.
@@ -202,7 +203,7 @@ export class VillageAudio {
     // Fetch the short clips only after opting in. A missing file must not
     // block the music, mute control or other effects.
     for (const name of samples) {
-      fetch(`/sounds/${name}.mp3`)
+      fetch(publicAsset(`sounds/${name}.mp3`))
         .then((response) => response.arrayBuffer())
         .then((bytes) => ctx.decodeAudioData(bytes))
         .then((clip) => this.effects.set(name, clip))

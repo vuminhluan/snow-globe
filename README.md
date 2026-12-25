@@ -26,3 +26,13 @@ npm run dev
 Run `npm test` for camera, scene, input and audio scheduling checks. The scene tests use Three.js geometry and synthetic input with stubbed drawing calls. They do not measure WebGL frame rates, perceived motion or real-device usability.
 
 Run `npm run build` for type checking and a production build in `dist/`. The static hosting manifest is in `.openai/hosting.json`.
+
+## Deploy to GitHub Pages
+
+The [Pages workflow](.github/workflows/pages.yml) tests and builds the site on pushes to `main`, then publishes `dist/` to GitHub Pages. The Pages build uses relative asset paths so it works under a repository URL or a custom domain. The regular `npm run build` remains available for OpenAI Sites.
+
+1. In the GitHub repository, open **Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions**.
+2. Commit and push the changes to `main`. The workflow also supports a manual run from **Actions → Deploy to GitHub Pages → Run workflow** on `main`.
+3. Open the successful workflow run or **Settings → Pages** to find the published URL. Enable **Enforce HTTPS** if it is not already enabled.
+
+To check the same build locally, run `npm run build:pages`. It verifies the built asset paths and copies of the public files. Test sound and image sharing on the published HTTPS site, since browser permissions vary.
