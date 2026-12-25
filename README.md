@@ -36,3 +36,7 @@ The [Pages workflow](.github/workflows/pages.yml) tests and builds the site on p
 3. Open the successful workflow run or **Settings → Pages** to find the published URL. Enable **Enforce HTTPS** if it is not already enabled.
 
 To check the same build locally, run `npm run build:pages`. It verifies the built asset paths and copies of the public files. Test sound and image sharing on the published HTTPS site, since browser permissions vary.
+
+## Social link previews
+
+The page includes Open Graph and X Card metadata for the GitHub Pages URL. The shared 1200 × 630 image lives at `public/social-preview-v1.png`. When replacing it, use a new filename and update the image URLs in `index.html` to help social platforms refresh cached previews. If the public URL changes, update the canonical and social URLs in `index.html` as well.
